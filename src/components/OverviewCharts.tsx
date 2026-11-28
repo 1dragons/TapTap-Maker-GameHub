@@ -53,7 +53,7 @@ export const OverviewCharts: React.FC<OverviewChartsProps> = ({
     { label: '活跃项目', value: active.length, dotColor: '#2563EB', filter: 'all' },
     { label: '未提交', value: dirtyCount, dotColor: '#E11D48', filter: 'dirty' },
     { label: '版本冲突', value: mismatchCount, dotColor: '#D97706', filter: 'mismatch' },
-    { label: '待构建/传', value: pendingBuildCount, dotColor: '#EA580C', filter: 'pending_build' },
+    { label: '待构建/更', value: pendingBuildCount, dotColor: '#EA580C', filter: 'pending_build' },
   ];
 
   // Minimalist SVG readiness ring (aligned with actual build/upload & version readiness)
@@ -218,7 +218,7 @@ export const OverviewCharts: React.FC<OverviewChartsProps> = ({
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
                 <span className="w-2 h-2 rounded-full bg-amber-500" />
-                <span>待构建/冲突</span>
+                <span>待发版/冲突</span>
               </span>
               <span className="font-mono font-semibold tabular-nums">{needsReleaseCount}</span>
             </div>

@@ -1243,7 +1243,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <span className="font-semibold" style={{ color: 'var(--text-secondary)' }}>
               GameHub 游戏总控台
             </span>
-            <span className="font-mono">v{appVersion || '1.3.0'}</span>
+            <span className="font-mono">v{appVersion || '1.3.1'}</span>
           </span>
           <span>默认本地只读 · 联网仅按需触发 · 绝不上传或修改你的游戏源码</span>
         </div>

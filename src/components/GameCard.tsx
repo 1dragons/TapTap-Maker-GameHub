@@ -408,7 +408,7 @@ export const GameCard: React.FC<GameCardProps> = ({
               style={{ color: 'var(--pill-ok-text)' }}
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>已同步 · 已上传</span>
+              <span>已同步 · 已更新</span>
             </span>
           ) : (
             <div className="flex items-center gap-3 min-w-0 truncate">
@@ -436,14 +436,14 @@ export const GameCard: React.FC<GameCardProps> = ({
                 </span>
               )}
 
-              {/* Build / Upload status */}
+              {/* Build / Release Update status */}
               {project.buildStatus === 'synced' && (
                 <span
                   className="flex items-center gap-1.5 font-medium"
                   style={{ color: 'var(--pill-ok-text)' }}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                  <span>已上传</span>
+                  <span>已更新</span>
                 </span>
               )}
               {project.buildStatus === 'pending_build' && (
@@ -452,7 +452,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                   style={{ color: 'var(--pill-warn-text)' }}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-                  <span>待构建</span>
+                  <span>待构建上传</span>
                 </span>
               )}
               {project.buildStatus === 'pending_upload' && (
@@ -461,7 +461,7 @@ export const GameCard: React.FC<GameCardProps> = ({
                   style={{ color: '#C2410C' }}
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />
-                  <span>待上传</span>
+                  <span>待更新</span>
                 </span>
               )}
             </div>

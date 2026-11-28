@@ -336,11 +336,21 @@ function readSopClues(projectPath: string): SopClue {
           if (commitM) sopLatestBuildCommit = commitM[1];
           const verM = extractSemver(line);
           const dateM = line.match(/最近更新：(\d{4}-\d{2}-\d{2})/);
-          if (verM && (line.includes('已构建') || line.includes('已上传'))) {
+          if (
+            verM &&
+            (line.includes('已构建') ||
+              line.includes('已上传') ||
+              line.includes('已更新') ||
+              line.includes('已上线'))
+          ) {
             const ts = dateM ? `${dateM[1]}T12:00:00.000Z` : safeStat(progressPath)?.mtime.toISOString() || new Date().toISOString();
+            const isLiveUpdated =
+              line.includes('已更新') ||
+              line.includes('已上线') ||
+              (line.includes('上传') && !line.includes('构建上传'));
             sopBuildLogs.push({
               id: `sop-progress-${verM}`,
-              type: line.includes('上传') ? 'upload' : 'build',
+              type: isLiveUpdated ? 'upload' : 'build',
               version: verM,
               commitShort: sopLatestBuildCommit,
               platform: 'TapTap Maker',

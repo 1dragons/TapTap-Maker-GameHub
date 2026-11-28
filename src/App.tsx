@@ -74,7 +74,7 @@ export default function App() {
   const [showPalette, setShowPalette] = useState(false);
   const [confirmClearArchived, setConfirmClearArchived] = useState(false);
   const [maximized, setMaximized] = useState(false);
-  const [appVersion, setAppVersion] = useState('1.3.0');
+  const [appVersion, setAppVersion] = useState('1.3.1');
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -473,7 +473,7 @@ export default function App() {
       settings: '系统设置',
       dirty: '未提交改动',
       mismatch: '版本号不一致',
-      pending_build: '待构建 / 上传',
+      pending_build: '待构建上传 / 更新',
       sync: '待远程同步',
       archived: '已归档项目',
     };

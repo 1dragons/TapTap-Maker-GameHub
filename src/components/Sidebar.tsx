@@ -114,7 +114,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'pending_build',
-      label: '待构建 / 上传',
+      label: '待构建 / 更新',
       count: pendingBuildCount,
       icon: <Package className="w-4 h-4" />,
       accent: pendingBuildCount > 0 ? 'warn' : undefined,

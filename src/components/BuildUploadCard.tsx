@@ -5,7 +5,7 @@ import {
   CheckCircle2,
   CloudUpload,
   Code2,
-  PackageCheck,
+  Rocket,
   Sparkles,
   Trash2,
 } from 'lucide-react';
@@ -77,20 +77,20 @@ export const BuildUploadCard: React.FC<BuildUploadCardProps> = ({
   const statusPillText =
     project.buildStatus === 'synced'
       ? project.versionMismatch
-        ? '已上传 · 版本待对齐'
-        : '已同步发布'
+        ? '已更新 · 版本待对齐'
+        : '已更新上线'
       : uploadedCurrentCommit
-        ? `已传 ${project.latestUploadLog?.version} · 有新改动`
+        ? `已更新 ${project.latestUploadLog?.version} · 有新改动`
         : project.buildStatus === 'pending_upload'
-          ? '已构建待上传'
+          ? '已构建上传待更新'
           : project.buildStatus === 'pending_build'
-            ? '代码更新待构建'
+            ? '代码更新待构建上传'
             : '暂未记录';
 
   return (
     <div className="glass-card rounded-[22px] p-5 flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <span className="text-[13px] font-semibold">构建与上传状态</span>
+        <span className="text-[13px] font-semibold">构建上传与更新状态</span>
         <span
           className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
           style={{
@@ -194,12 +194,12 @@ export const BuildUploadCard: React.FC<BuildUploadCardProps> = ({
             borderColor: buildDone ? 'var(--pill-ok-border)' : 'var(--pill-warn-border)',
           }}
         >
-          <PackageCheck
+          <CloudUpload
             className="w-4 h-4 mx-auto mb-1"
             style={{ color: buildDone ? '#059669' : '#D97706' }}
           />
           <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-            最近构建
+            已构建上传
           </div>
           <div className="font-mono text-xs font-bold mt-0.5 truncate">
             {project.latestBuildLog?.version || (buildDone ? project.displayVersion : '未打卡')}
@@ -223,12 +223,12 @@ export const BuildUploadCard: React.FC<BuildUploadCardProps> = ({
             borderColor: uploadDone ? 'var(--pill-ok-border)' : 'var(--border-subtle)',
           }}
         >
-          <CloudUpload
+          <Rocket
             className="w-4 h-4 mx-auto mb-1"
             style={{ color: uploadDone ? '#059669' : 'var(--text-muted)' }}
           />
           <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-            最近上传
+            已更新
           </div>
           <div className="font-mono text-xs font-bold mt-0.5 truncate">
             {project.latestUploadLog?.version ||
@@ -253,8 +253,8 @@ export const BuildUploadCard: React.FC<BuildUploadCardProps> = ({
             borderColor: checkinMode === 'build' ? '#D97706' : 'var(--pill-warn-border)',
           }}
         >
-          <PackageCheck className="w-3.5 h-3.5" />
-          <span>打卡：已构建</span>
+          <CloudUpload className="w-3.5 h-3.5" />
+          <span>打卡：已构建上传</span>
         </button>
 
         <button
@@ -265,8 +265,8 @@ export const BuildUploadCard: React.FC<BuildUploadCardProps> = ({
             color: '#ffffff',
           }}
         >
-          <CloudUpload className="w-3.5 h-3.5" />
-          <span>打卡：已上传</span>
+          <Rocket className="w-3.5 h-3.5" />
+          <span>打卡：已更新</span>
         </button>
       </div>
 
@@ -340,7 +340,7 @@ export const BuildUploadCard: React.FC<BuildUploadCardProps> = ({
       {/* Clean History Timeline */}
       <div className="pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
         <div className="text-[11.5px] font-medium mb-2.5" style={{ color: 'var(--text-muted)' }}>
-          近期构建 / 上传记录
+          近期构建上传 / 更新记录
         </div>
 
         {project.allBuildLogs.length === 0 ? (
@@ -375,7 +375,7 @@ export const BuildUploadCard: React.FC<BuildUploadCardProps> = ({
                         log.type === 'upload' ? 'var(--pill-ok-text)' : 'var(--pill-warn-text)',
                     }}
                   >
-                    {log.type === 'upload' ? '上传' : '构建'}
+                    {log.type === 'upload' ? '已更新' : '构建上传'}
                   </span>
                   {log.source === 'sop' && (
                     <span

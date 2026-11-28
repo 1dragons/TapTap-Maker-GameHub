@@ -55,7 +55,7 @@ export const GameTable: React.FC<GameTableProps> = ({
             <th className="py-2.5 px-3 font-medium">版本号</th>
             <th className="py-2.5 px-3 font-medium">热度 / 关注</th>
             <th className="py-2.5 px-3 font-medium">工作区</th>
-            <th className="py-2.5 px-3 font-medium">构建与上传</th>
+            <th className="py-2.5 px-3 font-medium">发版与更新</th>
             <th className="py-2.5 px-3 font-medium text-right">最近活跃</th>
             <th className="py-2.5 pl-3 pr-4 font-medium text-right">操作</th>
           </tr>
@@ -234,7 +234,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                   )}
                 </td>
 
-                {/* Build / Upload */}
+                {/* Build / Release Update */}
                 <td className="py-3 px-3">
                   {p.buildStatus === 'synced' ? (
                     <span
@@ -245,7 +245,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                         borderColor: 'var(--pill-ok-border)',
                       }}
                     >
-                      已上传
+                      已更新
                     </span>
                   ) : p.buildStatus === 'pending_upload' ? (
                     <span
@@ -256,7 +256,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                         borderColor: 'var(--pill-warn-border)',
                       }}
                     >
-                      待上传
+                      待更新
                     </span>
                   ) : p.buildStatus === 'pending_build' ? (
                     <span
@@ -267,7 +267,7 @@ export const GameTable: React.FC<GameTableProps> = ({
                         borderColor: 'var(--pill-warn-border)',
                       }}
                     >
-                      待构建
+                      待构建上传
                     </span>
                   ) : (
                     <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
