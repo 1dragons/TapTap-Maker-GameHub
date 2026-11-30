@@ -7,12 +7,19 @@ import { getCommitDetail, getGitGraph } from './gitEngine';
 import { scanAllProjects, scanSingleProject } from './scanner';
 import {
   connectProjectToSop,
+  createSopGameProject,
+  deleteSopDraft,
   downloadSopFonts,
+  getSopDraft,
   getSopLibrary,
+  getSopProjectBoard,
   installSopSkill,
+  listSopDrafts,
   readSopDocument,
   resolveSopAssetFile,
   resolveSopRoot,
+  saveSopDraft,
+  saveSopProjectBoard,
 } from './sopEngine';
 import { HubStore } from './store';
 import { getStudioPulse } from './studioPulse';
@@ -290,6 +297,26 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('hub:connectProjectSop', (_e, projectPath: string, mode: 'new' | 'existing') =>
     connectProjectToSop(store, projectPath, mode)
+  );
+  ipcMain.handle('hub:getSopProjectBoard', (_e, projectPath: string) =>
+    getSopProjectBoard(projectPath)
+  );
+  ipcMain.handle(
+    'hub:saveSopProjectBoard',
+    (_e, projectPath: string, board: import('./types').SopProjectBoard, syncMarkdown?: boolean) =>
+      saveSopProjectBoard(store, projectPath, board, Boolean(syncMarkdown))
+  );
+  ipcMain.handle('hub:listSopDrafts', () => listSopDrafts(store));
+  ipcMain.handle('hub:getSopDraft', (_e, draftId: string) => getSopDraft(store, draftId));
+  ipcMain.handle(
+    'hub:saveSopDraft',
+    (_e, draftId: string, board: import('./types').SopProjectBoard) =>
+      saveSopDraft(store, draftId, board)
+  );
+  ipcMain.handle('hub:deleteSopDraft', (_e, draftId: string) => deleteSopDraft(store, draftId));
+  ipcMain.handle(
+    'hub:createSopGameProject',
+    (_e, options: import('./types').SopCreateGameOptions) => createSopGameProject(store, options)
   );
   ipcMain.handle('hub:installSopSkill', (_e, options?: SopSkillInstallOptions) =>
     installSopSkill(store, options)

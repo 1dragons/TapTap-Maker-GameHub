@@ -1,29 +1,14 @@
 {
-  "date": "2026-10-31",
-  "sources": [
-    {
-      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
-      "commit": "9a3f14f7423037ccb8feeb4fee7482291b9c820e"
-    },
-    {
-      "repo": "mixandjam/Balatro-Feel",
-      "commit": "aa2c8acd0202126c788c0ff081692c9b69762961"
-    },
-    {
-      "repo": "ellisonleao/magictools",
-      "commit": "7080961ac29fd112d2accd7b2dd475fb8f5914da"
-    }
-  ],
-  "noto": {
-    "repo": "notofonts/noto-cjk",
-    "commit": "f8d157532fbfaeda587e826d4cd5b21a49186f7c"
-  },
-  "wenkai": {
-    "repo": "lxgw/LxgwWenKai",
-    "tag": "v1.530"
-  },
-  "smiley": {
-    "repo": "atelier-anchor/smiley-sans",
-    "tag": "v2.0.1"
-  }
+  "sop_version": "3.0.0",
+  "date": "2026-11-30",
+  "fonts": [
+    { "id": "noto-sc-bold", "repo": "notofonts/noto-cjk", "path": "Sans/SubsetOTF/SC/NotoSansSC-Bold.otf", "license": "OFL-1.1" },
+    { "id": "chill-round", "repo": "Warren2060/ChillRound", "tag": "v1.805", "license": "OFL-1.1" },
+    { "id": "lxgw-marker", "repo": "lxgw/LxgwMarkerGothic", "tag": "v1.012", "license": "OFL-1.1" },
+    { "id": "smiley-sans", "repo": "atelier-anchor/smiley-sans", "tag": "v2.0.1", "license": "OFL-1.1" },
+    { "id": "zcool-kuaile", "repo": "google/fonts", "path": "ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf", "license": "OFL-1.1" },
+    { "id": "zcool-huangyou", "repo": "google/fonts", "path": "ofl/zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf", "license": "OFL-1.1" },
+    { "id": "chakra-petch-bold", "repo": "google/fonts", "path": "ofl/chakrapetch/ChakraPetch-Bold.ttf", "license": "OFL-1.1" },
+    { "id": "barlow-condensed-eb", "repo": "google/fonts", "path": "ofl/barlowcondensed/BarlowCondensed-ExtraBold.ttf", "license": "OFL-1.1" }
+  ]
 }

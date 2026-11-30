@@ -322,6 +322,94 @@ export interface SopStageItem {
   requiresConfirm: boolean;
 }
 
+export interface SopBatchTaskItem {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface SopGateDecision {
+  approved: boolean;
+  approvedAt?: string;
+  note?: string;
+}
+
+export type SopGameDimension = '3d' | '2d';
+
+export type SopGamePerspective =
+  | 'fpv-3d'
+  | 'tps-3d'
+  | 'iso-3d'
+  | '2d-cozy'
+  | '2d-casual'
+  | '2d-card'
+  | '2d-action'
+  | '2d';
+
+export interface SopProjectBoard {
+  version: string;
+  updatedAt: string;
+  currentStep: number; // 1..6
+  dimension: SopGameDimension;
+  perspective: SopGamePerspective;
+  renderMode2d?: 'hybrid' | 'yoga' | 'nanovg';
+  orientation: 'landscape' | 'portrait';
+  gameName?: string;
+  genre?: string;
+  coreLoop: string;
+  outOfScope: string;
+  playtestNotes: string;
+  paradigmId: string;
+  fontPrimary: string;
+  fontAccent: string;
+  customColors: {
+    surface: string;
+    card: string;
+    primary: string;
+    accent: string;
+  };
+  checklist: Record<string, boolean>;
+  gates: {
+    gameplay: SopGateDecision;
+    verticalSlice: SopGateDecision;
+    releaseCandidate: SopGateDecision;
+  };
+  batches: SopBatchTaskItem[];
+  stepNotes: Record<string, string>;
+}
+
+export interface SopDraftSummary {
+  id: string;
+  name: string;
+  dimension: SopGameDimension;
+  perspective: SopGamePerspective;
+  currentStep: number;
+  updatedAt: string;
+}
+
+export interface SopCreateGameOptions {
+  name: string;
+  folderName?: string;
+  parentDir?: string;
+  board: SopProjectBoard;
+  draftId?: string;
+}
+
+export interface SopCreateGameResult {
+  ok: boolean;
+  projectPath?: string;
+  projectId?: string;
+  created?: string[];
+  error?: string;
+}
+
+export interface SopBoardSaveResult {
+  ok: boolean;
+  board?: SopProjectBoard;
+  syncedDocs?: string[];
+  error?: string;
+}
+
 export interface SopResourceFile {
   path: string;
   name: string;
@@ -331,8 +419,17 @@ export interface SopResourceFile {
 
 export interface SopLibraryResource {
   id: string;
-  kind: 'reference' | 'font' | string;
+  kind: 'paradigm' | 'reference' | 'font' | string;
+  dimension?: SopGameDimension;
+  orientation?: 'landscape' | 'portrait';
   title: string;
+  tag?: string;
+  role?: string;
+  script?: string;
+  recommendFor?: string;
+  recommendedFonts?: string;
+  layoutRules?: string[];
+  tokens?: Record<string, string>;
   source: string;
   version: string;
   downloadUrl?: string;
@@ -352,6 +449,16 @@ export interface SopLibraryResource {
   files: SopResourceFile[];
 }
 
+export interface SopGenerationVisualArtifact {
+  id: string;
+  step: string;
+  title: string;
+  badge: string;
+  path: string;
+  exists: boolean;
+  summary: string;
+}
+
 export interface SopGenerationRemainingItem {
   id: string;
   tool: string;
@@ -365,8 +472,14 @@ export interface SopGenerationRemainingItem {
 
 export interface SopGenerationPlan {
   status: string;
+  sopVersion?: string;
   date: string;
-  decision: string;
+  theme?: string;
+  subtitle?: string;
+  styleAnchor?: string;
+  decision?: string;
+  visualArtifacts: SopGenerationVisualArtifact[];
+  designTokenLua?: string;
   initialRequest?: {
     name: string;
     prompt: string;
@@ -386,7 +499,7 @@ export interface SopConnectResult {
   error?: string;
 }
 
-export type SkillClientId = 'antigravity' | 'codex' | 'claude' | 'cursor';
+export type SkillClientId = 'antigravity' | 'codex' | 'claude' | 'cursor' | 'dsh';
 
 export interface BundledSkillInfo {
   id: string;
@@ -430,13 +543,16 @@ export interface SopReportItem {
 }
 
 export interface SopLibraryData {
+  sopVersion: string;
   rootPath: string;
   dataLibraryRoot: string;
+  defaultWorkspaceRoot: string;
   source: 'custom' | 'local' | 'bundled';
   docs: SopDocItem[];
   stages: SopStageItem[];
   resources: SopLibraryResource[];
   generationPlan: SopGenerationPlan | null;
+  generationPlan2d: SopGenerationPlan | null;
   fontSpecimensAvailable: boolean;
   fontInstalledCount: number;
   fontTotalCount: number;

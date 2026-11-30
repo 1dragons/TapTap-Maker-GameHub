@@ -1,4 +1,4 @@
-"""Add an SOP entry to an explicitly selected project without replacing existing work."""
+"""Add an SOP v3.0 entry to an explicitly selected project without replacing existing work."""
 from __future__ import annotations
 import argparse
 import json
@@ -25,7 +25,7 @@ def connect(project: Path, sop: Path, mode: str) -> dict:
     if state.is_symlink() or agents.is_symlink():
         raise ValueError('入口为符号链接，请人工检查其真实目标后接入')
     config_path = state / 'project.json'
-    config = {'sop_root': str(sop), 'sop_version': '2.0.0', 'mode': mode}
+    config = {'sop_root': str(sop), 'sop_version': '3.0.0', 'mode': mode}
     if config_path.exists():
         previous = json.loads(config_path.read_text(encoding='utf-8-sig'))
         if previous != config:
@@ -35,22 +35,20 @@ def connect(project: Path, sop: Path, mode: str) -> dict:
     if text.count(BEGIN) != text.count(END) or text.count(BEGIN) > 1:
         raise ValueError('已有 SOP 入口标记异常，未修改 AGENTS.md')
     expected = f'''{BEGIN}
-## TapTap Maker SOP v2.0 入口
+## TapTap Maker SOP v3.0 入口（3D 优先精简版）
 
-- SOP 根目录：`{sop}`；项目采用版本与状态在 `.sop/project.json`。
-- 开始工作先读取 SOP 的 `README.md`、`docs/流程/项目接入.md`，再读本项目 `.sop/进度.md`、`.sop/设计决定.md` 与实际源码，按需查阅对应规范，不机械重跑全流程。
-- AI 防乱改纪律：改前先读目标模块与调用链；最小必要改动，保留已有设计、未提交工作与正式存档，不顺手改名稳定存档字段。
-- 生产避坑前置：`dt` 上限钳制、广告返回音频恢复、多指触控隔离、4:3~20:9 全比例与右上角平台胶囊避让、显式 `saveVersion` 渐进迁移、LSP 0 警告。
-- 三道人工门禁：玩法方向确认、视觉/空间与声音样板确认、发布候选确认；**构建与上传必须另有明确授权**（发版前先走 `taptap-maker-qa` 全量体检闭环）。
-- 区分 6 级证据（静态/模拟/资源/官方 Lua 校验/本地预览/真机平台）；QA 与诊断报告输出至项目外目录，严禁污染游戏包体。
-- SOP 根目录不可用时报告缺失路径；中央版本升级不自动覆盖本项目设计。
+- SOP 根目录：`{sop}`；项目配置与记录在 `.sop/`。
+- 开始先读 SOP `README.md`、`docs/流程/项目接入.md` 及本项目 `.sop/进度.md`、`.sop/设计决定.md` 与实际代码，按需查阅对应规范，不机械重跑全流程。
+- 3D 优先节奏：先平面动线图 + 白模跑通走位/镜头/触发 → 选定 3D UI 范式与字体冻结 Token（A 定基线、B 直出）→ 分批闭环交付。
+- 生产避坑与 AI 防乱改：改前先读调用链、最小必要改动；强制 `dt` 钳制、多指 `touchId` 隔离、广告返回音频重建、4:3~20:9 与右上角胶囊避让、显式 `saveVersion` 老档迁移、LSP 0 警告。
+- 三道人工门禁：玩法确认、样板确认、**构建上传单独明确授权**（发版前必跑 `$taptap-maker-qa`，报告放项目外绝不污染包体）。
+- 严格区分 L1~L6 证据级别，不把低级校验混写成真机通过。
 {END}
 '''
     if BEGIN in text:
         block = text[text.index(BEGIN):text.index(END) + len(END)]
         if str(sop) not in block:
             raise ValueError('已有入口指向另一 SOP 路径，请先评估迁移')
-    # Preflight all destination paths before the first write.
     for name in ('project.json', '进度.md', '设计决定.md', '验收.md'):
         p = state / name
         if p.is_symlink() or (p.exists() and not p.is_file()):
@@ -68,13 +66,12 @@ def connect(project: Path, sop: Path, mode: str) -> dict:
         if not out.exists():
             content = (sop / 'docs/模板' / source).read_text(encoding='utf-8')
             if dest == '进度.md':
-                content = content.replace('当前阶段：待评估', '当前阶段：' + ('立项研究' if mode == 'new' else '已有项目现状评估'))
+                content = content.replace('当前阶段：待评估', '当前阶段：' + ('01 定位与白模原型' if mode == 'new' else '已有项目现状评估'))
             out.write_text(content, encoding='utf-8')
             created.append('.sop/' + dest)
     if BEGIN not in text:
         newline = b'\r\n' if b'\r\n' in data else b'\n'
         separator = b'' if not data else (newline if data.endswith((b'\n', b'\r')) else newline * 2)
-        # Preserve every existing byte; only append a separated managed section.
         agents.write_bytes(data + separator + expected.encode('utf-8').replace(b'\n', newline))
         created.append('AGENTS.md:append')
     return {'project': str(project), 'mode': mode, 'created': created, 'unchanged': not created,

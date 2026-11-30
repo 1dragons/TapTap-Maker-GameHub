@@ -1,0 +1,88 @@
+{
+  "status": "ready",
+  "sop_version": "3.0.0",
+  "date": "2026-11-30",
+  "theme": "《花屿茶屋 2D》：2D 平面全链路视觉与切图样板",
+  "subtitle": "完整示范 2D 平面游戏「锚点主画 → 多比例安全区 → 九宫格与分层 → 透明道具精灵 → 音效与 Token 冻结」闭环",
+  "style_anchor": "温暖手绘日系 2D 平面茶点铺，柔和原木与抹茶奶油色板，圆润暖棕色细描边，干净高光，所有 UI 底板无内嵌文字。",
+  "decision": "A 类主界面与锚点图精做定调，B 类商店/图鉴/结算弹窗直接复用冻结 ui_theme_2d.lua 与九宫格底板直出。",
+  "visual_artifacts": [
+    {
+      "id": "v2d-anchor",
+      "step": "01",
+      "title": "2D 风格锚点主画面（定笔触、光源与色板）",
+      "badge": "视觉锚点",
+      "path": "samples/teahouse2d/scene-anchor-2d.jpg",
+      "summary": "色块原型确认好玩后，先生成 1 张主场景锚点图，锁定 2D 笔触粗细、暖光方向与前背景对比度。"
+    },
+    {
+      "id": "v2d-safezone",
+      "step": "02",
+      "title": "2D 多比例安全区与触控分区图（4:3 / 16:9 / 20:9）",
+      "badge": "安全区规范",
+      "path": "samples/teahouse2d/layout-safezone-2d.svg",
+      "summary": "明确 20:9 外扩背景区、4:3 核心安全玩法区、右上角 ≥196dp 胶囊避让与底部操作热区。"
+    },
+    {
+      "id": "v2d-nineslice",
+      "step": "03",
+      "title": "九宫格（9-Slice）切图与双层渲染架构图",
+      "badge": "UI 切图规范",
+      "path": "samples/teahouse2d/nineslice-ui-kit.svg",
+      "summary": "用 1 套九宫格底板复用所有宽/高弹窗，并用底层 NanoVG/Sprite 画布 + 顶层 Yoga UI 稳跑 60FPS。"
+    },
+    {
+      "id": "v2d-props",
+      "step": "04",
+      "title": "2D 统一风格道具精灵切图合集",
+      "badge": "精灵资产",
+      "path": "samples/teahouse2d/props-sprites-2d.jpg",
+      "summary": "按锚点图统一笔触与暖光批量产出的 2D 道具精灵集，纯白干净背景方便透明抠图与裁切入库。"
+    },
+    {
+      "id": "v2d-portrait-safezone",
+      "step": "05",
+      "title": "竖屏 3D / 2D 通用安全区与单手拇指热区规范",
+      "badge": "竖屏规范",
+      "path": "samples/teahouse2d/portrait-safezone.svg",
+      "summary": "适配 9:19.5 / 9:16 / 3:4，明示顶部右上胶囊避让、中部 52% 主视野与底部 34% 单手大拇指操作区。"
+    }
+  ],
+  "design_token_lua": "-- 《花屿茶屋 2D》冻结 Design Token（放入 scripts/ui_theme_2d.lua）\nlocal THEME_2D = {\n  paradigm   = \"温暖手绘 2D 经营\",\n  designW    = 1280,\n  designH    = 720,\n  surface    = \"#FFFDF7\",\n  cardBg     = \"#FEF3C7\",\n  border     = \"#D97706\",\n  primary    = \"#F97316\",\n  accent     = \"#10B981\",\n  textMain   = \"#451A03\",\n  textSub    = \"#78350F\",\n  radiusCard = 18,\n  nineSlice  = { left = 24, right = 24, top = 24, bottom = 24 },\n  fontBody   = \"ChillRoundM.ttf\",\n  fontNumber = \"BarlowCondensed-ExtraBold.ttf\",\n  safeTopRightCapsuleW = 196,\n}\nreturn THEME_2D",
+  "prompts": [
+    {
+      "id": "p2d-anchor",
+      "tool": "generate_image",
+      "title": "Step 1 · 生成 2D 风格锚点主画面（定全作笔触与色板）",
+      "target_size": "16:9",
+      "prompt": "Warm cozy Japanese hand-drawn 2D mobile game background scene of [替换为你的2D主题，如：森林茶点铺 / 奇幻果园], soft watercolor and clean warm brown outlines, gentle sunlight, clear foreground and calm background contrast, top and bottom edges clean for HUD, zero text, zero numbers, zero UI buttons."
+    },
+    {
+      "id": "p2d-props",
+      "tool": "generate_image",
+      "title": "Step 2 · 批量生成统一风格 2D 道具精灵集",
+      "target_size": "16:9",
+      "transparent": true,
+      "prompt": "2D mobile game sprite sheet of 8 [替换为你的核心道具，如：茶点与餐具], matching warm hand-drawn style, consistent soft brown outlines and top-left highlight, arranged cleanly in a 2x4 grid on pure flat white background with generous spacing, zero drop shadows, zero text, zero borders."
+    },
+    {
+      "id": "p2d-nineslice",
+      "tool": "generate_image",
+      "title": "Step 3 · 生成无字九宫格 UI 底板与按钮资产",
+      "target_size": "1:1",
+      "transparent": true,
+      "prompt": "Clean 2D cozy game UI kit assets on transparent background: 1 rounded cream parchment panel frame with warm wood border suitable for 9-slice scaling, 3 glossy rounded pill buttons (orange primary, mint secondary, muted disabled), clean readable silhouette, zero text, zero icons inside buttons."
+    },
+    {
+      "id": "p2d-sfx",
+      "tool": "batch_sound_effects",
+      "title": "Step 4 · 2D 点击、合成、飘字与结算音效套件",
+      "sounds": [
+        { "name": "sfx_tap_soft", "duration": 0.12, "text": "Soft crisp wooden bubble tap click for cozy 2D UI button" },
+        { "name": "sfx_merge_pop", "duration": 0.25, "text": "Playful bouncy pop chime with ascending pitch for 2D item merge combo" },
+        { "name": "sfx_coin_cascade", "duration": 0.45, "text": "Warm melodic coin sparkle cascade for reward collection" },
+        { "name": "sfx_stage_clear", "duration": 1.1, "text": "Cheerful acoustic marimba and bell short victory fanfare" }
+      ]
+    }
+  ]
+}

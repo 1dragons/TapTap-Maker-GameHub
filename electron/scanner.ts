@@ -51,6 +51,7 @@ function isDirectProject(dirPath: string): boolean {
   return (
     fs.existsSync(path.join(dirPath, '.git')) ||
     fs.existsSync(path.join(dirPath, '.project', 'project.json')) ||
+    fs.existsSync(path.join(dirPath, '.sop', 'project.json')) ||
     fs.existsSync(path.join(dirPath, '.maker')) ||
     fs.existsSync(path.join(dirPath, 'package.json'))
   );

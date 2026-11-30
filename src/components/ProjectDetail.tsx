@@ -20,6 +20,7 @@ import {
   Pin,
   Radar,
   RefreshCw,
+  Rocket,
   Smartphone,
   Star,
   Terminal,
@@ -56,6 +57,7 @@ interface ProjectDetailProps {
   onEdit: () => void;
   onUpdateSettings: (patch: Partial<AppSettings>) => Promise<void>;
   onOpenSettings: () => void;
+  onOpenSopWorkbench?: () => void;
   onRemoveFromHub: () => Promise<void>;
   onRefreshProject: () => Promise<void>;
   onUpdateMeta: (patch: {
@@ -100,6 +102,7 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
   onEdit,
   onUpdateSettings,
   onOpenSettings,
+  onOpenSopWorkbench,
   onRemoveFromHub,
   onRefreshProject,
   onUpdateMeta,
@@ -372,6 +375,22 @@ export const ProjectDetail: React.FC<ProjectDetailProps> = ({
                 {copiedAi ? <Check className="w-3.5 h-3.5" /> : <Bot className="w-3.5 h-3.5" />}
                 <span>{copiedAi ? '已复制 AI 上下文!' : '复制 AI 上下文'}</span>
               </button>
+
+              {onOpenSopWorkbench && (
+                <button
+                  onClick={onOpenSopWorkbench}
+                  title="在 3D / 2D 双轨 SOP 向导中继续规划与推进这款游戏"
+                  className="h-8 px-2.5 rounded-xl text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer hover:scale-[1.02] shadow-xs"
+                  style={{
+                    backgroundColor: 'var(--bg-surface-strong)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <Rocket className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>SOP 向导</span>
+                </button>
+              )}
 
               <button
                 onClick={onEdit}

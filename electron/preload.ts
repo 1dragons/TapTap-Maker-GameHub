@@ -14,9 +14,14 @@ import {
   ProjectTelemetry,
   ProjectUserMeta,
   QuickNoteItem,
+  SopBoardSaveResult,
   SopConnectResult,
+  SopCreateGameOptions,
+  SopCreateGameResult,
+  SopDraftSummary,
   SopFontDownloadProgress,
   SopLibraryData,
+  SopProjectBoard,
   SopSkillInstallOptions,
   SopSkillInstallResult,
   StageTodoItem,
@@ -94,6 +99,23 @@ const api = {
   openSopAsset: (relPath: string): Promise<boolean> => ipcRenderer.invoke('hub:openSopAsset', relPath),
   connectProjectSop: (projectPath: string, mode: 'new' | 'existing'): Promise<SopConnectResult> =>
     ipcRenderer.invoke('hub:connectProjectSop', projectPath, mode),
+  getSopProjectBoard: (projectPath: string): Promise<SopProjectBoard> =>
+    ipcRenderer.invoke('hub:getSopProjectBoard', projectPath),
+  saveSopProjectBoard: (
+    projectPath: string,
+    board: SopProjectBoard,
+    syncMarkdown?: boolean
+  ): Promise<SopBoardSaveResult> =>
+    ipcRenderer.invoke('hub:saveSopProjectBoard', projectPath, board, syncMarkdown),
+  listSopDrafts: (): Promise<SopDraftSummary[]> => ipcRenderer.invoke('hub:listSopDrafts'),
+  getSopDraft: (draftId: string): Promise<SopProjectBoard> =>
+    ipcRenderer.invoke('hub:getSopDraft', draftId),
+  saveSopDraft: (draftId: string, board: SopProjectBoard): Promise<SopBoardSaveResult> =>
+    ipcRenderer.invoke('hub:saveSopDraft', draftId, board),
+  deleteSopDraft: (draftId: string): Promise<boolean> =>
+    ipcRenderer.invoke('hub:deleteSopDraft', draftId),
+  createSopGameProject: (options: SopCreateGameOptions): Promise<SopCreateGameResult> =>
+    ipcRenderer.invoke('hub:createSopGameProject', options),
   installSopSkill: (options?: SopSkillInstallOptions): Promise<SopSkillInstallResult> =>
     ipcRenderer.invoke('hub:installSopSkill', options),
   downloadSopFonts: (): Promise<{ ok: boolean; installed: number; total: number; error?: string }> =>

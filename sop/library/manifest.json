@@ -1,322 +1,823 @@
 {
-  "sop_version": "1.0.0",
-  "updated_at": "2026-10-31T20:50:52+08:00",
+  "sop_version": "3.0.0",
+  "updated_at": "2026-11-30T07:00:00+08:00",
   "items": [
     {
-      "id": "ui-ux-pro-max-skill",
-      "kind": "reference",
-      "title": "ui-ux-pro-max-skill",
-      "source": "https://github.com/nextlevelbuilder/ui-ux-pro-max-skill",
-      "version": "9a3f14f7423037ccb8feeb4fee7482291b9c820e",
-      "download_url": "https://codeload.github.com/nextlevelbuilder/ui-ux-pro-max-skill/zip/9a3f14f7423037ccb8feeb4fee7482291b9c820e",
-      "usage": "只读研究；媒体授权单独核实；不执行脚本或安装技能",
-      "preview_path": "library/sources/ui-ux-pro-max-skill/study/website.png",
-      "status": "downloaded",
-      "fetched_at": "2026-10-31T20:50:52+08:00",
-      "files": [
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/ui-ux-pro-max-skill-9a3f14f74230.zip",
-          "bytes": 8595476
-        },
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/LICENSE",
-          "bytes": 1075
-        },
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/README.az.md",
-          "bytes": 43838
-        },
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/README.id.md",
-          "bytes": 35313
-        },
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/README.ko.md",
-          "bytes": 33248
-        },
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/README.md",
-          "bytes": 40012
-        },
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/README.vi.md",
-          "bytes": 40937
-        },
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/README.zh.md",
-          "bytes": 34114
-        },
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/study/website.png",
-          "bytes": 1129328
-        },
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/study/ux-guidelines.csv",
-          "bytes": 27516
-        },
-        {
-          "path": "library/sources/ui-ux-pro-max-skill/study/typography.csv",
-          "bytes": 49997
-        }
+      "id": "paradigm-tycoon",
+      "kind": "paradigm",
+      "dimension": "3d",
+      "title": "明快第一人称 · 3D 经营开店 HUD",
+      "tag": "FPV 烘焙 / 咖啡馆 / 超市 / 小店",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-tycoon.jpg",
+      "usage": "适合第一人称 3D 烘焙坊、咖啡馆、超市与街角小店：眼高平视顾客与柜台 + 中心准星瞄准浮现交互胶囊 + 底部 3 格手持栏 + 左摇杆右大交互键。",
+      "recommended_fonts": "寒蝉全圆体 + Barlow Condensed EB",
+      "layout_rules": [
+        "左上角固定圆角货币与等级胶囊，下方预留独立收益飘字槽",
+        "中心准星瞄准餐品/顾客时就地浮现简短交互胶囊，移开即收起",
+        "左手透明摇杆控走位 + 底部 3 格手持栏 + 右下高饱和交互大键",
+        "右上角永久留白避让 TapTap 平台悬浮胶囊"
       ],
-      "maker_verified": false,
-      "verification": "归档目录与说明文件可读；第三方代码未运行；媒体未授权"
-    },
-    {
-      "id": "Balatro-Feel",
-      "kind": "reference",
-      "title": "Balatro-Feel",
-      "source": "https://github.com/mixandjam/Balatro-Feel",
-      "version": "aa2c8acd0202126c788c0ff081692c9b69762961",
-      "download_url": "https://codeload.github.com/mixandjam/Balatro-Feel/zip/aa2c8acd0202126c788c0ff081692c9b69762961",
-      "usage": "只读研究；媒体授权单独核实；不执行脚本或安装技能",
-      "status": "downloaded",
-      "fetched_at": "2026-10-31T20:50:52+08:00",
-      "files": [
-        {
-          "path": "library/sources/Balatro-Feel/Balatro-Feel-aa2c8acd0202.zip",
-          "bytes": 2112275
-        },
-        {
-          "path": "library/sources/Balatro-Feel/LICENSE",
-          "bytes": 1068
-        },
-        {
-          "path": "library/sources/Balatro-Feel/README.md",
-          "bytes": 1354
-        },
-        {
-          "path": "library/sources/Balatro-Feel/study/Card.cs",
-          "bytes": 5843
-        },
-        {
-          "path": "library/sources/Balatro-Feel/study/CardVisual.cs",
-          "bytes": 7847
-        },
-        {
-          "path": "library/sources/Balatro-Feel/study/HorizontalCardHolder.cs",
-          "bytes": 4213
-        }
-      ],
-      "maker_verified": false,
-      "verification": "归档目录与说明文件可读；第三方代码未运行；媒体未授权"
-    },
-    {
-      "id": "magictools",
-      "kind": "reference",
-      "title": "magictools",
-      "source": "https://github.com/ellisonleao/magictools",
-      "version": "7080961ac29fd112d2accd7b2dd475fb8f5914da",
-      "download_url": "https://codeload.github.com/ellisonleao/magictools/zip/7080961ac29fd112d2accd7b2dd475fb8f5914da",
-      "usage": "只读研究；媒体授权单独核实；不执行脚本或安装技能",
-      "status": "downloaded",
-      "fetched_at": "2026-10-31T20:50:52+08:00",
-      "files": [
-        {
-          "path": "library/sources/magictools/magictools-7080961ac29f.zip",
-          "bytes": 90473
-        },
-        {
-          "path": "library/sources/magictools/LICENSE",
-          "bytes": 1064
-        },
-        {
-          "path": "library/sources/magictools/README.md",
-          "bytes": 60178
-        }
-      ],
-      "maker_verified": false,
-      "verification": "归档目录与说明文件可读；第三方代码未运行；媒体未授权"
-    },
-    {
-      "id": "wenkai",
-      "kind": "font",
-      "title": "霞鹜文楷 Regular",
-      "source": "https://github.com/lxgw/LxgwWenKai",
-      "version": "v1.530",
-      "download_url": "https://github.com/lxgw/LxgwWenKai/releases/download/v1.530/LXGWWenKai-Regular.ttf",
-      "font_path": "library/fonts/wenkai/LXGWWenKai-Regular.ttf",
-      "family": "WenKai",
-      "usage": "温暖生活叙事题材候选；需小字号阅读检查",
-      "status": "downloaded",
-      "fetched_at": "2026-10-31T20:50:52+08:00",
-      "files": [
-        {
-          "path": "library/fonts/wenkai/LXGWWenKai-Regular.ttf",
-          "bytes": 25928940
-        },
-        {
-          "path": "library/fonts/wenkai/OFL.txt",
-          "bytes": 5171
-        }
-      ],
-      "maker_verified": false,
-      "license": "OFL-1.1",
-      "verification": "文件已下载；字体结构、字符与浏览器显示另查",
-      "font_check": {
-        "status": "结构与样本文字覆盖通过",
-        "glyphs": 46926,
-        "missing": [],
-        "sample": "街角早餐店设施升级订单已完成余额不足请先完成订单暂未解锁正在保存返回继续￥1,234,567.89-1200/899+Lv.1200:0909:59100%",
-        "scope": "字体结构和指定样本文字；不涵盖项目全部文案或引擎渲染"
+      "tokens": {
+        "surface": "#F8FAFC",
+        "card": "#FFFFFF",
+        "primary": "#F97316",
+        "accent": "#0EA5E9",
+        "text": "#1E293B",
+        "radius": "18px"
       },
-      "browser_check": {
-        "status": "浏览器字体样张已查看",
-        "scope": "本地阅读页；并非 Maker 导入或真机验证"
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-tycoon.jpg",
+          "bytes": 195000
+        }
+      ],
+      "orientation": "landscape"
+    },
+    {
+      "id": "paradigm-industrial",
+      "kind": "paradigm",
+      "dimension": "3d",
+      "title": "硬核第一人称 · 3D 工坊拆装 HUD",
+      "tag": "FPV 机械 / 机甲 / 科幻装配",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-industrial.jpg",
+      "usage": "适合第一人称 3D 机械工坊、机甲装配、载具改装与科幻基地：手持发光工具平视工作台 + 深灰半透切角面板 + 细青精准准星 + 底部 4 格工具热键槽。",
+      "recommended_fonts": "站酷庆科黄油体 + Chakra Petch Bold",
+      "layout_rules": [
+        "深灰半透（rgba 75~85%）切角面板配 1px 电光青/暖琥珀高亮边",
+        "中心细十字准星精准锁螺栓与零件，小零件碰撞盒适当加宽容错",
+        "底部居中 4 格工具热键槽一键切扳手/风炮，避开底边手势条",
+        "手持工具 ViewModel 贴台面防穿模，右上角完全净空"
+      ],
+      "tokens": {
+        "surface": "#0B1220",
+        "card": "#131E32",
+        "primary": "#F59E0B",
+        "accent": "#38BDF8",
+        "text": "#F1F5F9",
+        "radius": "6px (切角)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-industrial.jpg",
+          "bytes": 188416
+        }
+      ],
+      "orientation": "landscape"
+    },
+    {
+      "id": "paradigm-action",
+      "kind": "paradigm",
+      "dimension": "3d",
+      "title": "动感第一人称 · 3D 驾驶跑图 HUD",
+      "tag": "FPV 驾驶 / 货运 / 都市载具",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-action.jpg",
+      "usage": "适合第一人称 3D 都市驾驶、物流货运与街头载具跑图：驾驶舱平视街道 + 路面空间导航箭头 + 左转向右踏板，80% 道路视野完全通透。",
+      "recommended_fonts": "得意黑 + 思源黑体 SC Bold + Barlow Condensed EB",
+      "layout_rules": [
+        "左上角紧凑呈现时速与实时收益，顶部居中极细行程进度条",
+        "路线指引直接融入 3D 路面发光箭头，少用遮挡视线的笨重小地图",
+        "左下左右转向按键与右下油门/刹车踏板热区 ≥ 52dp，独立 touchId 防误触",
+        "前挡风 80% 视野零遮挡，右上角永久避让平台胶囊"
+      ],
+      "tokens": {
+        "surface": "#0F172A",
+        "card": "#1E293B",
+        "primary": "#FF6B2B",
+        "accent": "#38BDF8",
+        "text": "#FFFFFF",
+        "radius": "999px (胶囊/踏板)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-action.jpg",
+          "bytes": 176128
+        }
+      ],
+      "orientation": "landscape"
+    },
+    {
+      "id": "paradigm-fpv",
+      "kind": "paradigm",
+      "dimension": "3d",
+      "title": "微距第一人称 · 3D 精细手工 HUD",
+      "tag": "FPV 钟表组装 / 修复 / 清洁 / 解压",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-fpv.jpg",
+      "usage": "适合第一人称微距钟表组装、古董修复、深度清洁与解压手作：90% 屏幕留给双手与近景物件，用环境内嵌（Diegetic）角度弧尺与轻震动代替重弹窗。",
+      "recommended_fonts": "霞鹜漫黑 / 思源黑体 SC Bold + Chakra Petch Bold",
+      "layout_rules": [
+        "交互反馈直接贴在 3D 物体旁（校准弧尺、对位圈、进度环）",
+        "左上角仅保留 1 条轻透步骤胶囊，绝不铺大段教程弹窗",
+        "底部居中 2~3 格超轻工具切换槽，非操作时降低透明度退隐",
+        "配合细腻轻震动（Haptic）与清脆机械音效放大临场手感"
+      ],
+      "tokens": {
+        "surface": "#12100E",
+        "card": "#1F1B18",
+        "primary": "#EAB308",
+        "accent": "#E2E8F0",
+        "text": "#FAFAF9",
+        "radius": "999px (微距细线)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-fpv.jpg",
+          "bytes": 162000
+        }
+      ],
+      "orientation": "landscape"
+    },
+    {
+      "id": "paradigm-2d-cozy",
+      "kind": "paradigm",
+      "dimension": "2d",
+      "title": "温暖手绘 · 2D 经营小店 HUD",
+      "tag": "2D 茶屋 / 料理小店 / 治愈放置",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-2d-cozy.jpg",
+      "usage": "适合 2D 平面模拟经营、治愈茶屋、餐厅料理与装潢养成：米白暖纸质感九宫格底板 + 动物/顾客头顶需求气泡 + 底部圆润功能栏与高饱和招客主按钮。",
+      "recommended_fonts": "寒蝉全圆体 + Barlow Condensed EB",
+      "layout_rules": [
+        "背景按 20:9 外扩铺满不露黑边，核心吧台与餐桌锁在 4:3 安全框",
+        "顾客订单与耐心条做成头顶轻量气泡，点击即上菜减少层级跳转",
+        "左上角资源胶囊下方留独立收益飘字区，右上角永久净空避让平台胶囊",
+        "所有弹窗共享 1 套圆角米纸九宫格底板，不逐页重画设计稿"
+      ],
+      "tokens": {
+        "surface": "#FFFDF7",
+        "card": "#FEF3C7",
+        "primary": "#F97316",
+        "accent": "#10B981",
+        "text": "#451A03",
+        "radius": "20px (圆润手绘)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-2d-cozy.jpg",
+          "bytes": 210000
+        }
+      ],
+      "orientation": "landscape"
+    },
+    {
+      "id": "paradigm-2d-casual",
+      "kind": "paradigm",
+      "dimension": "2d",
+      "title": "明快卡通 · 2D 合成消除 HUD",
+      "tag": "2D 三消 / 合成 / 休闲益智",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-2d-casual.jpg",
+      "usage": "适合 2D 平面合成、三消、连线与休闲闯关：居中清晰 6×6 果冻棋盘 + 左侧目标步数与连击卡 + 右下道具热键槽，横竖屏均可按安全区等比落位。",
+      "recommended_fonts": "站酷快乐体 + 寒蝉全圆体 + Barlow Condensed EB",
+      "layout_rules": [
+        "棋盘严格锁在 4:3 中心安全框，格距与拖拽吸附半径留足手指容错",
+        "目标收集进度、步数与连击数独立成卡，绝不压在棋盘边缘遮挡棋子",
+        "道具按钮放在右下方（远离右上角胶囊区），点击热区 ≥ 52dp",
+        "消除连击飘字与粒子一律走对象池复用，稳跑 60FPS"
+      ],
+      "tokens": {
+        "surface": "#FFFDF5",
+        "card": "#FFFFFF",
+        "primary": "#FB923C",
+        "accent": "#22C55E",
+        "text": "#1E293B",
+        "radius": "24px (Q弹果冻)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-2d-casual.jpg",
+          "bytes": 198000
+        }
+      ],
+      "orientation": "landscape"
+    },
+    {
+      "id": "paradigm-2d-card",
+      "kind": "paradigm",
+      "dimension": "2d",
+      "title": "暗调奇幻 · 2D 策略卡牌 HUD",
+      "tag": "2D 肉鸽卡牌 / 回合制 / 自走棋",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-2d-card.jpg",
+      "usage": "适合 2D 平面肉鸽构筑、回合制卡牌战斗与轻策略自走棋：深邃靛蓝战场突出角色剪影，敌方意图一目了然，底部清晰手牌槽 + 左下能量球 + 右下结束回合键。",
+      "recommended_fonts": "霞鹜漫黑 + 思源黑体 SC Bold + Chakra Petch Bold",
+      "layout_rules": [
+        "中景留足 55% 呈现敌我角色、护盾与意图提示，底部 28% 专供手牌拖拽",
+        "选中卡牌抬升并亮边提示，拖拽取消或切后台自动平稳回槽",
+        "费用、伤害与护盾使用高对比数字体，复杂词条按需点按展开说明",
+        "顶栏状态条靠左收敛，右上角完整避让平台悬浮胶囊"
+      ],
+      "tokens": {
+        "surface": "#0D1424",
+        "card": "#131B2E",
+        "primary": "#D97706",
+        "accent": "#38BDF8",
+        "text": "#F8FAFC",
+        "radius": "14px (金边卡牌)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-2d-card.jpg",
+          "bytes": 205000
+        }
+      ],
+      "orientation": "landscape"
+    },
+    {
+      "id": "paradigm-2d-pixel",
+      "kind": "paradigm",
+      "dimension": "2d",
+      "title": "精致像素 · 2D 动作探索 HUD",
+      "tag": "2D 像素 RPG / 地城动作 / 生存",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-2d-pixel.jpg",
+      "usage": "适合 2D 平面现代高清像素动作、俯视地城冒险与露营生存：硬朗双层线框血条体力栏 + 左下轻透虚拟摇杆 + 底部 3 格快捷道具带 + 右下普攻/翻滚/交互大键。",
+      "recommended_fonts": "站酷庆科黄油体 + Chakra Petch Bold",
+      "layout_rules": [
+        "采用紧凑直角/微圆角（4~6px）暗底描边栏呼应像素锐利观感",
+        "左下摇杆与右下攻击/翻滚按 touchId 严格隔离，支持同时走位挥剑",
+        "视野中心 75% 保持通透，血条与金币收在左上角，右上角完全净空",
+        "开宝箱/进对话弹窗瞬间清零摇杆矢量，杜绝角色卡键自动乱跑"
+      ],
+      "tokens": {
+        "surface": "#121826",
+        "card": "#1E293B",
+        "primary": "#EA580C",
+        "accent": "#22C55E",
+        "text": "#F8FAFC",
+        "radius": "6px (像素锐角)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-2d-pixel.jpg",
+          "bytes": 240000
+        }
+      ],
+      "orientation": "landscape"
+    },
+    {
+      "id": "paradigm-3d-v-island",
+      "kind": "paradigm",
+      "dimension": "3d",
+      "orientation": "portrait",
+      "title": "竖屏 3D · 单手小岛搬运经营",
+      "tag": "竖屏 3D 搬运 / 建岛 / 轻度模拟经营",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-3d-v-island.jpg",
+      "usage": "适合竖屏 3D 单手搬运建造、小岛开荒与挂机店长：俯视 55° 低模明快海岛 + 地面世界空间建造提示 + 单手浮动摇杆与底部 3 格核心升级卡。",
+      "recommended_fonts": "寒蝉全圆体 + Barlow Condensed EB",
+      "layout_rules": [
+        "顶部单行资源条靠左收敛，严格让出右上角 ≥196dp 平台胶囊区",
+        "建筑需求直接做成地面光圈旁的内嵌提示（24/30 木材），走近自动投放",
+        "单手浮动摇杆随按随出，高频升级按钮收敛在底部 34% 拇指舒适区",
+        "底边预留 ≥28dp 安全距避让全面屏手势条"
+      ],
+      "tokens": {
+        "surface": "#FFFFFF",
+        "card": "#F0F9FF",
+        "primary": "#F97316",
+        "accent": "#0EA5E9",
+        "text": "#1E293B",
+        "radius": "22px (明快圆润)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-3d-v-island.jpg",
+          "bytes": 240000
+        }
+      ]
+    },
+    {
+      "id": "paradigm-3d-v-runner",
+      "kind": "paradigm",
+      "dimension": "3d",
+      "orientation": "portrait",
+      "title": "竖屏 3D · 跑酷冲刺与数值门",
+      "tag": "竖屏 3D 跑酷 / 堆叠 / 数值冲刺",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-3d-v-runner.jpg",
+      "usage": "适合竖屏 3D 赛道冲刺、二选一数值门与动作跑酷：追尾纵深视野 + 门体大号可读增益字 + 顶部里程进度条 + 底部单指左右滑移与爆发键。",
+      "recommended_fonts": "得意黑 + 思源黑体 SC Bold + Barlow Condensed EB",
+      "layout_rules": [
+        "增益门文字用粗白字 + 高对比外描边，高速奔跑下 0.3 秒可读",
+        "顶部仅放左对齐晶石与极细里程进度条，绝不挡前方赛道视野",
+        "全屏下半部响应单指平滑左右滑动，底部居中大号爆发技能键",
+        "切后台或广告返回强制钳制 dt，杜绝角色瞬移穿门"
+      ],
+      "tokens": {
+        "surface": "#0B1224",
+        "card": "#13203B",
+        "primary": "#F97316",
+        "accent": "#38BDF8",
+        "text": "#F8FAFC",
+        "radius": "999px (动感胶囊)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-3d-v-runner.jpg",
+          "bytes": 210000
+        }
+      ]
+    },
+    {
+      "id": "paradigm-3d-v-drink",
+      "kind": "paradigm",
+      "dimension": "3d",
+      "orientation": "portrait",
+      "title": "竖屏 3D · 第一人称单手茶吧手作",
+      "tag": "竖屏 FPV 饮品特调 / 料理 / 解压手作",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-3d-v-drink.jpg",
+      "usage": "适合竖屏第一人称单手特调饮品、烘焙装盘与解压手作：顶部顾客配方步骤卡 + 杯旁环境百分比刻度 + 底部 3 格配料长按槽与出品大按钮。",
+      "recommended_fonts": "寒蝉全圆体 + 思源黑体 SC Bold",
+      "layout_rules": [
+        "上方配方卡用 3 步微型标签展示进度（已完成/当前/下一步），零大段教程",
+        "中部 55% 留给 3D 近景杯身与倾倒流体物理动画，比例提示贴杯旁显示",
+        "底部大拇指区排布 3 格单指长按配料键 + 底部宽幅出品主行动键",
+        "配合细腻水声/冰块碰撞音效与轻震动放大单手解压感"
+      ],
+      "tokens": {
+        "surface": "#FFFBF4",
+        "card": "#FEF3C7",
+        "primary": "#F97316",
+        "accent": "#10B981",
+        "text": "#451A03",
+        "radius": "24px (暖调轻透)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-3d-v-drink.jpg",
+          "bytes": 200000
+        }
+      ]
+    },
+    {
+      "id": "paradigm-3d-v-survivor",
+      "kind": "paradigm",
+      "dimension": "3d",
+      "orientation": "portrait",
+      "title": "竖屏 3D · 俯视割草与营地生存",
+      "tag": "竖屏 3D 割草 / 肉鸽生存 / 动作塔防",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-3d-v-survivor.jpg",
+      "usage": "适合竖屏 3D 俯视割草、肉鸽波次生存与英雄守卫：顶部波次计时与通栏经验条 + 英雄脚下迷你血条 + 底部单手浮动摇杆与 3 技能快捷槽。",
+      "recommended_fonts": "站酷庆科黄油体 + Chakra Petch Bold + 思源黑体 SC Bold",
+      "layout_rules": [
+        "顶部波次/倒计时/击杀数左对齐避让胶囊，下方紧贴一条通栏升级经验条",
+        "单手浮动摇杆在中下空白区触发，手指松开自动隐匿保持视野通透",
+        "底部 3 格技能栏清晰展示等级与就绪态，升级 3 选 1 弹窗自动暂停战斗并清输入",
+        "海量小怪与经验球务必做实例化/对象池与碰撞合并，保证手机 60FPS"
+      ],
+      "tokens": {
+        "surface": "#0B1220",
+        "card": "#131F35",
+        "primary": "#38BDF8",
+        "accent": "#A855F7",
+        "text": "#F8FAFC",
+        "radius": "16px (硬朗暗景)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-3d-v-survivor.jpg",
+          "bytes": 230000
+        }
+      ]
+    },
+    {
+      "id": "paradigm-2d-v-xianxia",
+      "kind": "paradigm",
+      "dimension": "2d",
+      "orientation": "portrait",
+      "title": "竖屏 2D · 国风修仙与挂机养成",
+      "tag": "竖屏 2D 修仙 / 放置挂机 / 宗门养成",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-2d-v-xianxia.jpg",
+      "usage": "适合竖屏 2D 国风修仙、放置挂机与开宗立派：青绿古风描金顶栏 + 中景自动御剑斗法舞台 + 下部修为突破卡与 5 格经典宗门底栏。",
+      "recommended_fonts": "霞鹜漫黑 + 思源黑体 SC Bold",
+      "layout_rules": [
+        "采用墨青半透 + 暖金细边（#D9B36C）统一九宫格面板，极具国风辨识度",
+        "中部 55% 留给自动斗法与法宝特效，血条轻量紧凑不抢水墨意境",
+        "核心正反馈（「突破金丹」按钮与修为满条）放在单手拇指最易触达的中下黄金位",
+        "底部 5 格系统切换栏均匀排布，切页弹窗绝不打断后台挂机收益计算"
+      ],
+      "tokens": {
+        "surface": "#0C1D24",
+        "card": "#14303A",
+        "primary": "#D97706",
+        "accent": "#2DD4BF",
+        "text": "#F0FDFA",
+        "radius": "18px (描金古风)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-2d-v-xianxia.jpg",
+          "bytes": 225000
+        }
+      ]
+    },
+    {
+      "id": "paradigm-2d-v-bag",
+      "kind": "paradigm",
+      "dimension": "2d",
+      "orientation": "portrait",
+      "title": "竖屏 2D · 背包合成与肉鸽防线",
+      "tag": "竖屏 2D 背包乱斗 / 格子合成 / 策略闯关",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-2d-v-bag.jpg",
+      "usage": "适合竖屏 2D 背包合成、装备摆阵与波次防线：上半 42% 明亮森林自动战局 + 下半 58% 清晰 5×3 背包拖曳合成网格与「刷新 / 扩展 / 开战」三键。",
+      "recommended_fonts": "寒蝉全圆体 + 站酷快乐体",
+      "layout_rules": [
+        "严格的上下分屏架构：上半看战斗反馈、下半专注单手拖拽整理与二合一合成",
+        "1×1 / 2×1 / 1×2 武器色块高饱和分品质（金/青/绿/红），放手时放大格点吸附容错",
+        "底部「立即开战」主按钮用高饱和橙色 + 大热区，刷新与扩展并列左置",
+        "拖拽装备中途若切后台或弹广告，自动归回原格绝不丢失武器"
+      ],
+      "tokens": {
+        "surface": "#342114",
+        "card": "#563824",
+        "primary": "#F97316",
+        "accent": "#2563EB",
+        "text": "#FEF3C7",
+        "radius": "16px (暖木格盘)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-2d-v-bag.jpg",
+          "bytes": 235000
+        }
+      ]
+    },
+    {
+      "id": "paradigm-2d-v-merge",
+      "kind": "paradigm",
+      "dimension": "2d",
+      "orientation": "portrait",
+      "title": "竖屏 2D · 休闲物理合成堆叠",
+      "tag": "竖屏 2D 大西瓜 / 物理堆叠 / 超休闲",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-2d-v-merge.jpg",
+      "usage": "适合竖屏 2D 物理掉落合成（合成大西瓜类）与超休闲益智：清爽玻璃容器居中 + 顶部大号得分与下个果实预告 + 虚线瞄准落点 + 底部 3 个救场道具。",
+      "recommended_fonts": "站酷快乐体 + 寒蝉全圆体 + Barlow Condensed EB",
+      "layout_rules": [
+        "得分与下个果实合并进左上圆角卡，顶部右侧永久留空避让 TapTap 胶囊",
+        "容器内部零冗余文字，仅保留清晰垂直虚线落点引导与短促连合浮标",
+        "底部 3 个救场道具（摇一摇/敲碎/升级）天然契合 OPT 激励广告救场闭环",
+        "单指按住滑动瞄准、松手下落，全程 100% 单手零门槛上手"
+      ],
+      "tokens": {
+        "surface": "#FFFDF5",
+        "card": "#FEF3C7",
+        "primary": "#F97316",
+        "accent": "#0EA5E9",
+        "text": "#451A03",
+        "radius": "26px (萌系果冻)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-2d-v-merge.jpg",
+          "bytes": 180000
+        }
+      ]
+    },
+    {
+      "id": "paradigm-2d-v-bullet",
+      "kind": "paradigm",
+      "dimension": "2d",
+      "orientation": "portrait",
+      "title": "竖屏 2D · 弹幕肉鸽与城墙守卫",
+      "tag": "竖屏 2D 塔防割草 / 弹幕肉鸽 / 守城",
+      "source": "internal://sop-v3",
+      "version": "3.0.0",
+      "preview_path": "library/ui-paradigms/paradigm-2d-v-bullet.jpg",
+      "usage": "适合竖屏 2D 城墙塔防、向僵尸开炮类肉鸽弹幕射击：顶部波次与 2 倍速开关 + 中部纵深兽潮走廊 + 下部通栏城墙耐久条与 3 格主动大招按钮。",
+      "recommended_fonts": "霞鹜漫黑 + 思源黑体 SC Bold",
+      "layout_rules": [
+        "顶栏只放波次、倍速与局内货币，严格靠左收敛避让右上角胶囊",
+        "城墙血条紧贴城墙下方，视觉因果直观不挡弹幕轨迹",
+        "底部 3 格大招按钮清晰区分亮边就绪态与暗灰冷却态，单手拇指一键释放",
+        "海量弹幕、冰爆粒子与伤害数字走对象池 + 合并渲染，确保中低端机稳 60FPS"
+      ],
+      "tokens": {
+        "surface": "#0F172A",
+        "card": "#131C2E",
+        "primary": "#F59E0B",
+        "accent": "#38BDF8",
+        "text": "#F8FAFC",
+        "radius": "16px (奇幻深蓝)"
+      },
+      "status": "ready",
+      "files": [
+        {
+          "path": "library/ui-paradigms/paradigm-2d-v-bullet.jpg",
+          "bytes": 260000
+        }
+      ]
+    },
+    {
+      "id": "noto-sc-bold",
+      "kind": "font",
+      "title": "思源黑体 SC Bold",
+      "role": "全题材主力黑体",
+      "script": "cjk",
+      "recommend_for": "通用弹窗正文、按钮与列表最稳基石",
+      "source": "https://github.com/notofonts/noto-cjk",
+      "version": "Sans-SubsetSC",
+      "download_url": "https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/SC/NotoSansSC-Bold.otf",
+      "font_path": "library/fonts/noto-sans-sc/NotoSansSC-Bold.otf",
+      "family": "NotoSC-Bold",
+      "usage": "全题材正文与按钮基石（精简简体子集仅 8.1MB，比全量轻一半，3 万+字形绝不缺字）",
+      "license": "OFL-1.1",
+      "status": "downloaded",
+      "fetched_at": "2026-11-30T07:00:00+08:00",
+      "files": [
+        {
+          "path": "library/fonts/noto-sans-sc/NotoSansSC-Bold.otf",
+          "bytes": 8545728
+        }
+      ],
+      "font_check": {
+        "status": "0 缺字 · 3D 样本通过",
+        "glyphs": 30890,
+        "scope": "3D 常用 UI 文案与数字实测覆盖"
       }
     },
     {
-      "id": "smiley",
+      "id": "chill-round",
+      "kind": "font",
+      "title": "寒蝉全圆体 Medium",
+      "role": "3D 模拟休闲圆体",
+      "script": "cjk",
+      "recommend_for": "3D 烘焙店 / 超市 / 开店 / 派对主力",
+      "source": "https://github.com/Warren2060/ChillRound",
+      "version": "v1.805",
+      "download_url": "https://github.com/Warren2060/ChillRound/releases/download/v1.805/ChillRoundM_v1.805.zip",
+      "font_path": "library/fonts/chill-round/ChillRoundM.ttf",
+      "family": "ChillRoundM",
+      "usage": "圆润饱满、手机小屏极耐看，明亮 3D 模拟经营与休闲派对游戏的首选中文字体（6.2MB）",
+      "license": "OFL-1.1",
+      "status": "downloaded",
+      "fetched_at": "2026-11-30T07:00:00+08:00",
+      "files": [
+        {
+          "path": "library/fonts/chill-round/ChillRoundM.ttf",
+          "bytes": 6511656
+        }
+      ],
+      "font_check": {
+        "status": "0 缺字 · 3D 样本通过",
+        "glyphs": 12329,
+        "scope": "3D 常用 UI 文案与数字实测覆盖"
+      }
+    },
+    {
+      "id": "lxgw-marker",
+      "kind": "font",
+      "title": "霞鹜漫黑",
+      "role": "模拟器招牌漫黑",
+      "script": "cjk",
+      "recommend_for": "日常 / 手作 / 幽默类 3D 模拟器",
+      "source": "https://github.com/lxgw/LxgwMarkerGothic",
+      "version": "v1.012",
+      "download_url": "https://github.com/lxgw/LxgwMarkerGothic/releases/download/v1.012/LxgwMarkerGothic-v1.012.zip",
+      "font_path": "library/fonts/lxgw-marker/LXGWMarkerGothic-Regular.ttf",
+      "family": "LXGWMarkerGothic",
+      "usage": "手写马克笔风格，自带幽默网感与亲切感，3D 模拟器主标题、任务条与气泡台词绝配（3.4MB）",
+      "license": "OFL-1.1",
+      "status": "downloaded",
+      "fetched_at": "2026-11-30T07:00:00+08:00",
+      "files": [
+        {
+          "path": "library/fonts/lxgw-marker/LXGWMarkerGothic-Regular.ttf",
+          "bytes": 3617587
+        }
+      ],
+      "font_check": {
+        "status": "0 缺字 · 3D 样本通过",
+        "glyphs": 18145,
+        "scope": "3D 常用 UI 文案与数字实测覆盖"
+      }
+    },
+    {
+      "id": "smiley-sans",
       "kind": "font",
       "title": "得意黑 Smiley Sans",
+      "role": "动感斜体短标题",
+      "script": "cjk",
+      "recommend_for": "竞速 / 动作 / 结算大标（禁长正文）",
       "source": "https://github.com/atelier-anchor/smiley-sans",
       "version": "v2.0.1",
       "download_url": "https://github.com/atelier-anchor/smiley-sans/releases/download/v2.0.1/smiley-sans-v2.0.1.zip",
-      "family": "Smiley",
-      "usage": "仅短标题候选；作者不推荐正文与手机界面长文本",
       "font_path": "library/fonts/smiley/SmileySans-Oblique.ttf",
+      "family": "SmileySans",
+      "usage": "狭长动感斜黑，冲击力极强（2.5MB）；仅限短标题、横幅与结算暴击，严禁铺满小字正文",
+      "license": "OFL-1.1",
       "status": "downloaded",
-      "fetched_at": "2026-10-31T20:50:52+08:00",
+      "fetched_at": "2026-11-30T07:00:00+08:00",
       "files": [
-        {
-          "path": "library/fonts/smiley/smiley-sans-v2.0.1.zip",
-          "bytes": 5781344
-        },
         {
           "path": "library/fonts/smiley/SmileySans-Oblique.ttf",
           "bytes": 2629764
-        },
-        {
-          "path": "library/fonts/smiley/LICENSE",
-          "bytes": 4422
         }
       ],
-      "maker_verified": false,
-      "license": "OFL-1.1",
-      "verification": "文件已下载；字体结构、字符与浏览器显示另查",
       "font_check": {
-        "status": "结构与样本文字覆盖通过",
+        "status": "0 缺字 · 3D 样本通过",
         "glyphs": 9440,
-        "missing": [],
-        "sample": "街角早餐店设施升级订单已完成余额不足请先完成订单暂未解锁正在保存返回继续￥1,234,567.89-1200/899+Lv.1200:0909:59100%",
-        "scope": "字体结构和指定样本文字；不涵盖项目全部文案或引擎渲染"
-      },
-      "browser_check": {
-        "status": "浏览器字体样张已查看",
-        "scope": "本地阅读页；并非 Maker 导入或真机验证"
+        "scope": "3D 常用 UI 文案与数字实测覆盖"
       }
     },
     {
-      "id": "noto-regular",
+      "id": "zcool-kuaile",
       "kind": "font",
-      "title": "Noto Sans CJK SC Regular",
-      "source": "https://github.com/notofonts/noto-cjk",
-      "version": "f8d157532fbfaeda587e826d4cd5b21a49186f7c",
-      "download_url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Regular.otf",
-      "font_path": "library/fonts/noto-sans-sc/NotoSansCJKsc-Regular.otf",
-      "family": "NotoSC-Regular",
-      "usage": "正文与按钮候选；需引擎兼容与小屏验证",
+      "title": "站酷快乐体",
+      "role": "潮玩卡通 Q 弹大字",
+      "script": "cjk",
+      "recommend_for": "潮玩 / 派对 / 盲盒 / 休闲 3D 标题",
+      "source": "https://github.com/google/fonts/tree/main/ofl/zcoolkuaile",
+      "version": "OFL-Main",
+      "download_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zcoolkuaile/ZCOOLKuaiLe-Regular.ttf",
+      "font_path": "library/fonts/zcool-kuaile/ZCOOLKuaiLe-Regular.ttf",
+      "family": "ZCOOLKuaiLe",
+      "usage": "仅 1.44MB 极致轻巧！Q 弹潮玩卡通造型，适合休闲 3D 游戏 Logo、活动弹窗与主按钮大字",
+      "license": "OFL-1.1",
       "status": "downloaded",
-      "fetched_at": "2026-10-31T20:50:52+08:00",
+      "fetched_at": "2026-11-30T07:00:00+08:00",
       "files": [
         {
-          "path": "library/fonts/noto-sans-sc/NotoSansCJKsc-Regular.otf",
-          "bytes": 16437364
-        },
-        {
-          "path": "library/fonts/noto-sans-sc/LICENSE",
-          "bytes": 4301
+          "path": "library/fonts/zcool-kuaile/ZCOOLKuaiLe-Regular.ttf",
+          "bytes": 1509949
         }
       ],
-      "maker_verified": false,
-      "license": "OFL-1.1",
-      "verification": "文件已下载；字体结构、字符与浏览器显示另查",
       "font_check": {
-        "status": "结构与样本文字覆盖通过",
-        "glyphs": 44810,
-        "missing": [],
-        "sample": "街角早餐店设施升级订单已完成余额不足请先完成订单暂未解锁正在保存返回继续￥1,234,567.89-1200/899+Lv.1200:0909:59100%",
-        "scope": "字体结构和指定样本文字；不涵盖项目全部文案或引擎渲染"
-      },
-      "browser_check": {
-        "status": "浏览器字体样张已查看",
-        "scope": "本地阅读页；并非 Maker 导入或真机验证"
+        "status": "0 缺字 · 3D 样本通过",
+        "glyphs": 7053,
+        "scope": "3D 常用 UI 文案与数字实测覆盖"
       }
     },
     {
-      "id": "noto-bold",
+      "id": "zcool-huangyou",
       "kind": "font",
-      "title": "Noto Sans CJK SC Bold",
-      "source": "https://github.com/notofonts/noto-cjk",
-      "version": "f8d157532fbfaeda587e826d4cd5b21a49186f7c",
-      "download_url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Bold.otf",
-      "font_path": "library/fonts/noto-sans-sc/NotoSansCJKsc-Bold.otf",
-      "family": "NotoSC-Bold",
-      "usage": "正文与按钮候选；需引擎兼容与小屏验证",
+      "title": "站酷庆科黄油体",
+      "role": "工业几何机械黑",
+      "script": "cjk",
+      "recommend_for": "机甲装配 / 科幻工坊 / 硬核机械 3D",
+      "source": "https://github.com/google/fonts/tree/main/ofl/zcoolqingkehuangyou",
+      "version": "OFL-Main",
+      "download_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/zcoolqingkehuangyou/ZCOOLQingKeHuangYou-Regular.ttf",
+      "font_path": "library/fonts/zcool-huangyou/ZCOOLQingKeHuangYou-Regular.ttf",
+      "family": "ZCOOLHuangYou",
+      "usage": "圆角方形几何黑体，现代机械与硬核工业感拉满（7.9MB；注：分隔符建议用 / 或 |，避免半角中点）",
+      "license": "OFL-1.1",
       "status": "downloaded",
-      "fetched_at": "2026-10-31T20:50:52+08:00",
+      "fetched_at": "2026-11-30T07:00:00+08:00",
       "files": [
         {
-          "path": "library/fonts/noto-sans-sc/NotoSansCJKsc-Bold.otf",
-          "bytes": 17002248
-        },
-        {
-          "path": "library/fonts/noto-sans-sc/LICENSE",
-          "bytes": 4301
+          "path": "library/fonts/zcool-huangyou/ZCOOLQingKeHuangYou-Regular.ttf",
+          "bytes": 8325693
         }
       ],
-      "maker_verified": false,
-      "license": "OFL-1.1",
-      "verification": "文件已下载；字体结构、字符与浏览器显示另查",
       "font_check": {
-        "status": "结构与样本文字覆盖通过",
-        "glyphs": 44810,
-        "missing": [],
-        "sample": "街角早餐店设施升级订单已完成余额不足请先完成订单暂未解锁正在保存返回继续￥1,234,567.89-1200/899+Lv.1200:0909:59100%",
-        "scope": "字体结构和指定样本文字；不涵盖项目全部文案或引擎渲染"
-      },
-      "browser_check": {
-        "status": "浏览器字体样张已查看",
-        "scope": "本地阅读页；并非 Maker 导入或真机验证"
+        "status": "0 缺字 · 3D 样本通过",
+        "glyphs": 9429,
+        "scope": "3D 常用 UI 文案与数字实测覆盖"
       }
     },
     {
-      "id": "noto-medium",
+      "id": "chakra-petch-bold",
       "kind": "font",
-      "title": "Noto Sans CJK SC Medium",
-      "source": "https://github.com/notofonts/noto-cjk",
-      "version": "f8d157532fbfaeda587e826d4cd5b21a49186f7c",
-      "download_url": "https://raw.githubusercontent.com/notofonts/noto-cjk/f8d157532fbfaeda587e826d4cd5b21a49186f7c/Sans/OTF/SimplifiedChinese/NotoSansCJKsc-Medium.otf",
-      "font_path": "library/fonts/noto-sans-sc/NotoSansCJKsc-Medium.otf",
-      "family": "NotoSC-Medium",
-      "usage": "正文与按钮候选；需引擎兼容与小屏验证",
+      "title": "Chakra Petch Bold",
+      "role": "科技仪表盘数字",
+      "script": "latin-num",
+      "recommend_for": "载具 / 工坊 / 机甲 3D HUD 仪表盘",
+      "source": "https://github.com/google/fonts/tree/main/ofl/chakrapetch",
+      "version": "OFL-Main",
+      "download_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/chakrapetch/ChakraPetch-Bold.ttf",
+      "font_path": "library/fonts/chakra-petch/ChakraPetch-Bold.ttf",
+      "family": "ChakraPetch-Bold",
+      "usage": "仅 76KB！切角科幻工业英数专享体，配中文主字体用于速度表、血量、金额与 Lv 等级数字",
+      "license": "OFL-1.1",
       "status": "downloaded",
-      "fetched_at": "2026-10-31T20:50:52+08:00",
+      "fetched_at": "2026-11-30T07:00:00+08:00",
       "files": [
         {
-          "path": "library/fonts/noto-sans-sc/NotoSansCJKsc-Medium.otf",
-          "bytes": 16523632
-        },
-        {
-          "path": "library/fonts/noto-sans-sc/LICENSE",
-          "bytes": 4301
+          "path": "library/fonts/chakra-petch/ChakraPetch-Bold.ttf",
+          "bytes": 78336
         }
       ],
-      "maker_verified": false,
-      "license": "OFL-1.1",
-      "verification": "文件已下载；字体结构、字符与浏览器显示另查",
       "font_check": {
-        "status": "结构与样本文字覆盖通过",
-        "glyphs": 44810,
-        "missing": [],
-        "sample": "街角早餐店设施升级订单已完成余额不足请先完成订单暂未解锁正在保存返回继续￥1,234,567.89-1200/899+Lv.1200:0909:59100%",
-        "scope": "字体结构和指定样本文字；不涵盖项目全部文案或引擎渲染"
+        "status": "0 缺字 · 3D 样本通过",
+        "glyphs": 725,
+        "scope": "3D 常用 UI 文案与数字实测覆盖"
       }
+    },
+    {
+      "id": "barlow-condensed-eb",
+      "kind": "font",
+      "title": "Barlow Condensed ExtraBold",
+      "role": "高紧凑醒目数字",
+      "script": "latin-num",
+      "recommend_for": "窄 HUD 顶栏大额收益、倒计时、连击",
+      "source": "https://github.com/google/fonts/tree/main/ofl/barlowcondensed",
+      "version": "OFL-Main",
+      "download_url": "https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-ExtraBold.ttf",
+      "font_path": "library/fonts/barlow-condensed/BarlowCondensed-ExtraBold.ttf",
+      "family": "BarlowCondensed-EB",
+      "usage": "仅 108KB！超紧凑粗体数字，窄屏顶栏展示 +￥998,400、00:59、COMBO x24 绝不撑破布局",
+      "license": "OFL-1.1",
+      "status": "downloaded",
+      "fetched_at": "2026-11-30T07:00:00+08:00",
+      "files": [
+        {
+          "path": "library/fonts/barlow-condensed/BarlowCondensed-ExtraBold.ttf",
+          "bytes": 110284
+        }
+      ],
+      "font_check": {
+        "status": "0 缺字 · 3D 样本通过",
+        "glyphs": 525,
+        "scope": "3D 常用 UI 文案与数字实测覆盖"
+      }
+    },
+    {
+      "id": "kenney-cc0",
+      "kind": "reference",
+      "title": "Kenney 3D & Game UI 资产库",
+      "source": "https://kenney.nl/assets",
+      "version": "CC0-1.0",
+      "usage": "公认独立游戏白模与风格化 3D 宝库：海量低模 3D 城市/载具/家具/角色与干净游戏 UI 切图、基础音效，全站 CC0 免费商用，最适合 3D 白模阶段快速搭原型。",
+      "license": "CC0-1.0",
+      "status": "online_ref",
+      "files": []
+    },
+    {
+      "id": "quaternius-3d",
+      "kind": "reference",
+      "title": "Quaternius 低模 3D 角色与动画包",
+      "source": "https://quaternius.com",
+      "version": "CC0-1.0",
+      "usage": "专为移动端流畅帧率设计的低模（Low-Poly）带骨骼动画 3D 角色、道具与建筑包（GLB/FBX），全部 CC0 免费商用，适合 UrhoX 3D 快速原型与换皮基座。",
+      "license": "CC0-1.0",
+      "status": "online_ref",
+      "files": []
+    },
+    {
+      "id": "game-ui-database",
+      "kind": "reference",
+      "title": "Game UI Database 实机界面参考库",
+      "source": "https://www.gameuidatabase.com",
+      "version": "只读灵感研究",
+      "usage": "按「HUD / 商店 / 升级 / 结算 / 背包 / 设置」与美术风格筛选上千款商业游戏真实界面截图；只拆信息层级与交互语法，绝不直接盗用原图资产。",
+      "license": "仅视觉研究",
+      "status": "online_ref",
+      "files": []
+    },
+    {
+      "id": "poly-pizza",
+      "kind": "reference",
+      "title": "Poly Pizza 免费低模 3D 检索",
+      "source": "https://poly.pizza",
+      "version": "CC0 / CC-BY",
+      "usage": "按关键词快速检索单件低模 3D 道具（家具/车辆/工具/食物）的 GLB 资源，下载前按单件核对 CC0 或 CC-BY 署名要求，补齐小道具效率极高。",
+      "license": "逐项核对 CC0/CC-BY",
+      "status": "online_ref",
+      "files": []
     }
   ],
   "generated_samples": {
-    "status": "deferred_by_user",
-    "path": "samples/breakfast/样例说明.md",
-    "reason": "未绑定 Maker 项目；用户选择先完成其余交付"
+    "status": "ready",
+    "path": "samples/garage3d/样例说明.md",
+    "theme": "霓虹快修站 3D（Neon Garage 3D）"
   }
 }

@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+  <defs>
+    <linearGradient id="bgns" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1220"/>
+      <stop offset="100%" stop-color="#141F33"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="720" fill="url(#bgns)"/>
+
+  <text x="48" y="52" fill="#F8FAFC" font-size="22" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">2D 平面 UI 九宫格（9-Slice）与双层渲染切图规范</text>
+  <text x="1232" y="52" text-anchor="end" fill="#64748B" font-size="13" font-family="Microsoft YaHei UI, sans-serif">冻结 Token 后常规弹窗直接复用组件，不逐页重画</text>
+
+  <!-- Left Panel: 9-Slice Diagram -->
+  <rect x="48" y="88" width="560" height="584" rx="20" fill="#111C2F" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="76" y="128" fill="#38BDF8" font-size="16" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">1. 九宫格底板切图（1 套图适配所有宽/高弹窗）</text>
+  <text x="76" y="154" fill="#94A3B8" font-size="13" font-family="Microsoft YaHei UI, sans-serif">4 个角锁死像素比例不拉伸，上下边仅水平拉伸，左右边仅垂直拉伸，中心纯色填充。</text>
+
+  <!-- 9-Slice Visual Grid -->
+  <g transform="translate(128, 196)">
+    <rect x="0" y="0" width="400" height="280" rx="28" fill="#FFFDF7" stroke="#D97706" stroke-width="5"/>
+    <!-- Cut lines -->
+    <line x1="76" y1="-16" x2="76" y2="296" stroke="#F43F5E" stroke-width="2" stroke-dasharray="6 4"/>
+    <line x1="324" y1="-16" x2="324" y2="296" stroke="#F43F5E" stroke-width="2" stroke-dasharray="6 4"/>
+    <line x1="-16" y1="72" x2="416" y2="72" stroke="#F43F5E" stroke-width="2" stroke-dasharray="6 4"/>
+    <line x1="-16" y1="208" x2="416" y2="208" stroke="#F43F5E" stroke-width="2" stroke-dasharray="6 4"/>
+
+    <!-- Region labels -->
+    <text x="38" y="42" text-anchor="middle" fill="#B45309" font-size="13" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">角1 锁死</text>
+    <text x="200" y="42" text-anchor="middle" fill="#2563EB" font-size="13" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">↔ 水平拉伸</text>
+    <text x="362" y="42" text-anchor="middle" fill="#B45309" font-size="13" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">角2 锁死</text>
+
+    <text x="38" y="145" text-anchor="middle" fill="#059669" font-size="13" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">↕ 垂直</text>
+    <text x="200" y="138" text-anchor="middle" fill="#1E293B" font-size="16" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">中心内容区</text>
+    <text x="200" y="162" text-anchor="middle" fill="#64748B" font-size="12" font-family="Microsoft YaHei UI, sans-serif">自由缩放 · 不含任何文字</text>
+    <text x="362" y="145" text-anchor="middle" fill="#059669" font-size="13" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">↕ 垂直</text>
+
+    <text x="38" y="250" text-anchor="middle" fill="#B45309" font-size="13" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">角3 锁死</text>
+    <text x="200" y="250" text-anchor="middle" fill="#2563EB" font-size="13" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">↔ 水平拉伸</text>
+    <text x="362" y="250" text-anchor="middle" fill="#B45309" font-size="13" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">角4 锁死</text>
+  </g>
+
+  <!-- 3 Button States -->
+  <text x="76" y="534" fill="#E2E8F0" font-size="14" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">按钮 3 态统一规范（无字底板 + 程序字体渲染）</text>
+  <rect x="76" y="554" width="154" height="48" rx="14" fill="#F97316"/>
+  <text x="153" y="583" text-anchor="middle" fill="#FFFFFF" font-size="14" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">主行动 · 默认</text>
+  <rect x="248" y="554" width="154" height="48" rx="14" fill="#EA580C" transform="translate(0,2)"/>
+  <text x="325" y="585" text-anchor="middle" fill="#FFF7ED" font-size="14" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">按下 · 0.95 缩放</text>
+  <rect x="420" y="554" width="154" height="48" rx="14" fill="#334155"/>
+  <text x="497" y="583" text-anchor="middle" fill="#94A3B8" font-size="14" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">置灰 · 不可点</text>
+
+  <!-- Right Panel: Layering & Sprite Checklist -->
+  <rect x="636" y="88" width="596" height="584" rx="20" fill="#111C2F" stroke="#1E293B" stroke-width="1.5"/>
+  <text x="664" y="128" fill="#34D399" font-size="16" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">2. 2D 混合渲染分层架构（60FPS 推荐）</text>
+
+  <g transform="translate(664, 156)">
+    <rect x="0" y="0" width="540" height="84" rx="14" fill="#17253B" stroke="#3B82F6"/>
+    <text x="20" y="30" fill="#60A5FA" font-size="14" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">Layer 4 · Yoga UI 弹窗与 HUD 层</text>
+    <text x="20" y="56" fill="#CBD5E1" font-size="12.5" font-family="Microsoft YaHei UI, sans-serif">商店 / 图鉴 / 结算 / 排行榜 / 设置 — Flexbox 自动多比例适配，支持 F9 调试</text>
+
+    <rect x="0" y="102" width="540" height="84" rx="14" fill="#17253B" stroke="#F59E0B"/>
+    <text x="20" y="132" fill="#FBBF24" font-size="14" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">Layer 3 · 飘字与受击反馈层（对象池复用）</text>
+    <text x="20" y="158" fill="#CBD5E1" font-size="12.5" font-family="Microsoft YaHei UI, sans-serif">连击数字 / 收益飘字 / 粒子特效 — 严禁每帧新建销毁节点</text>
+
+    <rect x="0" y="204" width="540" height="84" rx="14" fill="#17253B" stroke="#10B981"/>
+    <text x="20" y="234" fill="#34D399" font-size="14" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">Layer 2 · 2D 核心玩法实体层（NanoVG / Sprite）</text>
+    <text x="20" y="260" fill="#CBD5E1" font-size="12.5" font-family="Microsoft YaHei UI, sans-serif">棋子 / 角色 / 道具精灵 — 统一锚点对齐、拖拽高光、独立碰撞半径</text>
+
+    <rect x="0" y="306" width="540" height="84" rx="14" fill="#17253B" stroke="#64748B"/>
+    <text x="20" y="336" fill="#CBD5E1" font-size="14" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">Layer 1 · 外扩背景氛围层（Cover 模式铺满）</text>
+    <text x="20" y="362" fill="#94A3B8" font-size="12.5" font-family="Microsoft YaHei UI, sans-serif">20:9 外扩延展不露黑边，饱和度低于前景实体确保主次分明</text>
+  </g>
+
+  <rect x="664" y="576" width="540" height="68" rx="14" fill="#0F172A" stroke="#334155"/>
+  <text x="684" y="604" fill="#F8FAFC" font-size="13" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">切图与入库红线</text>
+  <text x="684" y="628" fill="#94A3B8" font-size="12" font-family="Microsoft YaHei UI, sans-serif">所有底板无内嵌字 · 全仓路径大小写一致 · 官方 generate_resource_meta 生成 .meta</text>
+</svg>

@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@source not "../videos";
+@source not "../sop";
 
 :root,
 .light {

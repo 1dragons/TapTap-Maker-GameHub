@@ -1,0 +1,109 @@
+{
+  "status": "ready",
+  "sop_version": "3.0.0",
+  "date": "2026-11-30",
+  "theme": "霓虹快修站 3D（第一人称 FPV 样板）",
+  "subtitle": "第一人称 3D 模拟经营 × 载具改装资源与 HUD 全链路样板",
+  "style_anchor": "第一人称平视视角（眼高 1.6m / FOV 68°）风格化低模 PBR 3D（暖夕阳琥珀 #F59E0B + 电光青霓虹 #38BDF8 冷暖对比），倒角圆润硬朗、干净光滑着色、零噪点零颗粒、绝不让 AI 生图画正式 UI 文字。",
+  "visual_artifacts": [
+    {
+      "id": "scene-anchor",
+      "step": "01",
+      "title": "第一人称 3D 风格锚点主场景",
+      "badge": "FPV 眼高 · 光向定调",
+      "path": "samples/garage3d/scene-anchor.jpg",
+      "summary": "眼高平视视角进入风格化低模 3D 快修站，确立暖夕阳与青霓虹冷暖光向、升降机与工具车伸手比例，纯场景零 UI 零文字。"
+    },
+    {
+      "id": "floorplan-3d",
+      "step": "02",
+      "title": "第一人称 3D 空间动线与射线交互图",
+      "badge": "防卡头 · 防隔墙误点",
+      "path": "samples/garage3d/floorplan-3d.svg",
+      "summary": "动工先定眼高(1.6m)、台面高(0.9m)、主通道 ≥2.2m、中心射线伸手距 ≤2.4m 与墙体遮挡优先级，白模跑顺再替精模。"
+    },
+    {
+      "id": "hud-safezone",
+      "step": "03",
+      "title": "第一人称 3D 多比例 HUD 安全区基线",
+      "badge": "4:3 / 16:9 / 20:9",
+      "path": "samples/garage3d/hud-safezone.svg",
+      "summary": "同框对照 20:9 / 16:9 / 4:3，标明中心微准星交互胶囊、左摇杆与右半屏滑屏转视角 touchId 隔离、底部手持栏与右上角平台胶囊红区。"
+    },
+    {
+      "id": "asset-turnaround",
+      "step": "04",
+      "title": "3D 道具三视图（图生 3D 模型标准输入）",
+      "badge": "create_3d_asset",
+      "path": "samples/garage3d/asset-turnaround.jpg",
+      "summary": "纯浅灰棚拍底、正/侧/45° 几何一致、无地面杂乱阴影与文字，直接送入 3D 生成工具产出干净低模资产。"
+    },
+    {
+      "id": "ui-icons-kit",
+      "step": "05",
+      "title": "统一光向 3D 道具图标 & 无字按钮底板",
+      "badge": "切图 · 引擎叠真字",
+      "path": "samples/garage3d/ui-icons-kit.jpg",
+      "summary": "统一左上顶光、轮廓锐利、深底验收无白边；按钮与卡片底板彻底留空，所有中文和数字交由引擎真实字体渲染。"
+    }
+  ],
+  "design_token_lua": "-- 《霓虹快修站 3D》冻结 Design Token（放入项目 scripts/ui_theme.lua 统一复用）\nlocal THEME = {\n  bgDark     = \"#0B1220\", -- 弹窗/HUD 磨砂底\n  cardBg     = \"#131E32\", -- 卡片底板\n  primary    = \"#F59E0B\", -- 主行动按钮 / 收益高亮\n  accent     = \"#38BDF8\", -- 科技选中态 / 进度条\n  success    = \"#10B981\", -- 完成 / 升级提升\n  danger     = \"#F43F5E\", -- 余额不足 / 警告\n  textMain   = \"#F8FAFC\",\n  textMuted  = \"#94A3B8\",\n  fontTitle  = \"ZCOOLQingKeHuangYou-Regular.ttf\",\n  fontBody   = \"NotoSansSC-Bold.otf\",\n  fontNum    = \"ChakraPetch-Bold.ttf\",\n  radiusCard = 14,\n  safeTopRightCapsuleW = 196, -- 避让 TapTap 右上角平台胶囊\n}\nreturn THEME",
+  "prompts": [
+    {
+      "id": "p-scene-anchor",
+      "tool": "generate_image",
+      "title": "第一人称 3D 风格锚点主场景（横屏 16:9）",
+      "targetSize": "1280x720",
+      "prompt": "原创第一人称平视视角（eye-level FPV）风格化低模 PBR 3D 都市快修站室内主场景，站在车库内平视液压升降机上的青色复古小跑车，右侧伸手可及处摆放琥珀色工具车，宽敞卷帘门洒入暖色夕阳并与墙面青蓝霓虹灯带形成冷暖对比，中央走道宽敞通透。纯 3D 场景无手部、无 UI、无文字、无数字、无水印、零噪点零颗粒。"
+    },
+    {
+      "id": "p-3d-turnaround",
+      "tool": "generate_image → create_3d_asset",
+      "title": "3D 道具三视图参考（工具车 + 千斤顶）",
+      "targetSize": "1280x720",
+      "prompt": "风格化低模 3D 红色工业工具车顶部放置黄色液压千斤顶的三视图（正面、侧面、45 度透视横向整齐排布），纯浅灰均匀棚拍背景 #E8ECF0，倒角清晰、均匀柔和布光、无复杂地面阴影、无网格线、无任何文字标签、无噪点，专为图生 3D 模型优化，画风与已确认的霓虹快修站 3D 主场景一致。"
+    },
+    {
+      "id": "p-ui-icons",
+      "tool": "generate_image",
+      "title": "透明底 3D 质感道具图标（扳手/涡轮/电池）",
+      "targetSize": "512x512",
+      "transparent": true,
+      "prompt": "风格化 3D 游戏道具图标：发光青蓝色涡轮增压引擎，与霓虹快修站 3D 画风一致，统一左上角主光，轮廓圆润硬朗、缩小至 64px 依然一眼可辨，纯透明背景、主体居中完整不裁边、无白边杂色、无噪点、无任何文字或水印。"
+    },
+    {
+      "id": "p-bgm",
+      "tool": "text_to_music",
+      "title": "霓虹车库轻快 Lo-Fi 纯音乐 BGM",
+      "style": "upbeat clean lo-fi synthwave instrumental, crisp subtle groove, warm electric piano, garage workshop vibe, seamless loop friendly",
+      "prompt": "为 3D 都市快修站模拟经营游戏制作轻快松弛的纯音乐背景曲（instrumental: true），带轻微都市夕阳合成器与暖电钢律动，情绪愉悦不急躁、无突发爆音、无人声，适合长时间循环经营且不抢占机械音效听感。"
+    },
+    {
+      "id": "p-sfx",
+      "tool": "batch_sound_effects",
+      "title": "3D 物理材质 & 经营反馈 4 级音效组",
+      "sounds": [
+        {
+          "name": "sfx_wrench_tighten",
+          "duration": 0.3,
+          "text": "清脆金属棘轮扳手拧紧两声咔哒，干脆利落有机械质感，无人声无底噪"
+        },
+        {
+          "name": "sfx_air_drill",
+          "duration": 0.5,
+          "text": "短促气动风炮拧螺丝声，带轻快工业机械手感但不刺耳，无人声无底噪"
+        },
+        {
+          "name": "sfx_cash_in",
+          "duration": 0.6,
+          "text": "现代轻快收钱入账音效，清脆两音上行加轻微金属微光，短尾音不拖沓，无人声"
+        },
+        {
+          "name": "sfx_bay_upgrade",
+          "duration": 1.2,
+          "text": "3D 维修工位升级解锁音效，机械液压充能接明快三音和弦，有成就感不阻断下步操作，无人声"
+        }
+      ]
+    }
+  ]
+}

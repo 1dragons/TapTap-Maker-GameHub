@@ -9,6 +9,10 @@ release/
 # Local personal state, notes, todos, custom covers & machine paths (NEVER commit!)
 data/
 *.local.json
+videos/
+sop/library/fonts/
+sop/qa-reports/
+sop/diagnosis-reports/
 
 # OS / IDE / Logs
 .DS_Store

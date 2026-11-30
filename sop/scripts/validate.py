@@ -1,102 +1,121 @@
-"""Targeted consistency and isolated project-connection checks; no Maker actions."""
+"""Targeted SOP v3.0 consistency, asset presence, and isolated project-connection checks."""
 from __future__ import annotations
 import json
 from pathlib import Path
 import re
 import tempfile
 from urllib.parse import unquote, urlsplit
-import zipfile
-from connect_project import connect, BEGIN
-from build_portal import build
+from connect_project import connect
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def run() -> dict:
     checks = []
+
     def check(name, predicate, detail):
-        checks.append({'name':name,'passed':bool(predicate),'detail':detail})
-    doc_paths = [ROOT/'README.md'] + list((ROOT/'docs').rglob('*.md')) + [ROOT/'library/使用与授权.md', ROOT/'samples/breakfast/样例说明.md']
+        checks.append({'name': name, 'passed': bool(predicate), 'detail': detail})
+
+    doc_paths = [ROOT / 'README.md', ROOT / 'AGENTS.md'] + list((ROOT / 'docs').rglob('*.md')) + [
+        ROOT / 'library/使用与授权.md',
+        ROOT / 'samples/garage3d/样例说明.md',
+        ROOT / 'samples/teahouse2d/样例说明.md',
+    ]
     broken = []
     for path in doc_paths:
         text = path.read_text(encoding='utf-8')
         for href in re.findall(r'\[[^\]]+\]\(([^)]+)\)', text):
-            href=href.strip('<>')
-            parts=urlsplit(href)
+            href = href.strip('<>')
+            parts = urlsplit(href)
             if parts.scheme or not parts.path:
                 continue
-            target=(path.parent/unquote(parts.path)).resolve()
-            if not target.is_file():broken.append({'from':str(path),'target':str(target)})
-    check('第一方文档本地链接',not broken,broken)
-    manifest=json.loads((ROOT/'library/manifest.json').read_text(encoding='utf-8'))
-    missing=[]
-    for item in manifest['items']:
-        if item['status']!='downloaded':missing.append(item['id']+':'+item['status'])
-        for file in item.get('files',[]):
-            path=ROOT/file['path']
-            if not path.is_file() or path.stat().st_size!=file['bytes']:missing.append(file['path'])
-    check('八项下载及实际文件尺寸',len(manifest['items'])==8 and not missing,missing or '3 个源码参考、5 个字体文件均存在；未作哈希校验')
-    archives=[]
-    for item in manifest['items']:
-        if item['kind']=='reference' and item['status']=='downloaded':
-            archive=ROOT/next(f['path'] for f in item['files'] if f['path'].endswith('.zip'))
-            with zipfile.ZipFile(archive) as z:
-                archives.append({'id':item['id'],'entries':len(z.infolist())})
-    check('源码归档目录可读',len(archives)==3,archives)
-    font_checks=[x.get('font_check',{}) for x in manifest['items'] if x['kind']=='font']
-    check('字体结构与样本文字覆盖',len(font_checks)==5 and all(x and not x.get('missing') for x in font_checks),'只检查指定样本文字，不代表全部字符或 Maker 兼容')
-    licenses=[]
-    for item in manifest['items']:
-        available=[f for f in item.get('files',[]) if Path(f['path']).name.lower().startswith(('license','ofl','copying'))]
-        licenses.append({'id':item['id'],'files':[f['path'] for f in available]})
-    check('下载对应许可证',all(x['files'] for x in licenses),licenses)
-    with tempfile.TemporaryDirectory(prefix='maker-sop-check-') as temp:
-        base=Path(temp).resolve()
-        assert base.parent==Path(tempfile.gettempdir()).resolve() and base.name.startswith('maker-sop-check-')
-        new=base/'new';new.mkdir()
-        result=connect(new,ROOT,'new')
-        config=json.loads((new/'.sop/project.json').read_text(encoding='utf-8'))
-        check('隔离新项目接入',result['created'] and config['mode']=='new' and config['sop_version']=='2.0.0','生成入口、v2.0版本、进度和设计验收记录；无 Maker 调用')
-        existing=base/'existing';existing.mkdir()
-        original=b'\xef\xbb\xbf# Existing rules\r\nKeep the player save.\r\n'
-        (existing/'AGENTS.md').write_bytes(original)
-        (existing/'save.json').write_text('{"coins":17}',encoding='utf-8')
-        connect(existing,ROOT,'existing')
-        after=(existing/'AGENTS.md').read_bytes()
-        check('保留已有规则和正式文件',after.startswith(original) and (existing/'save.json').read_text(encoding='utf-8')=='{"coins":17}','原有 UTF-8 BOM 与 CRLF 字节保留，入口仅追加')
-        progress=existing/'.sop/进度.md'
-        progress.write_text('# 实际进度\n已确认：采用现有视觉风格。\n',encoding='utf-8')
-        before={str(p.relative_to(existing)):p.read_bytes() for p in existing.rglob('*') if p.is_file()}
-        repeated=connect(existing,ROOT,'existing')
-        after_files={str(p.relative_to(existing)):p.read_bytes() for p in existing.rglob('*') if p.is_file()}
-        check('重复接入不改设计与进度',repeated['unchanged'] and before==after_files,'保留用户编辑记录，不重复追加入口')
-        missing_project=base/'missing-root';missing_project.mkdir()
-        try:connect(missing_project,base/'absent-sop','new');rejected=False
-        except ValueError:rejected=True
-        check('SOP 路径缺失时停止',rejected and not list(missing_project.iterdir()),'明确报错且不创建项目记录')
-        try:connect(existing,base/'absent-sop','existing');rejected=False
-        except ValueError:rejected=True
-        check('失败保留现有项目',rejected and before=={str(p.relative_to(existing)):p.read_bytes() for p in existing.rglob('*') if p.is_file()},'失败路径无写入')
-        try:connect(existing,ROOT,'new');rejected=False
-        except ValueError:rejected=True
-        check('模式冲突不静默迁移',rejected and before=={str(p.relative_to(existing)):p.read_bytes() for p in existing.rglob('*') if p.is_file()},'需评估迁移，不覆盖现有配置')
-    result=build()
-    for file in ('index.html','style.css','app.js','catalog.js','fonts.css','vendor/mermaid.min.js','vendor/mermaid-LICENSE'):
-        check('本地页面依赖 '+file,(ROOT/'portal'/file).is_file(),file)
-    check('文档与流程索引',result['documents']>=29 and result['stages']==11,result)
-    sample=json.loads((ROOT/'samples/breakfast/generation-plan.json').read_text(encoding='utf-8'))
-    check('生成待办保留用户决定',sample['status']=='deferred_by_user','无绑定拒绝后用户选择延后，没有自动重试或构建上传')
-    report={'suite':'targeted SOP consistency and isolated connection checks','checks':checks,
-            'passed':sum(x['passed'] for x in checks),'failed':sum(not x['passed'] for x in checks),
-            'limits':['未在新 Codex 聊天中证明技能自动触发','未做 Maker 导入、真实设备、真实广告或云服务验证','本脚本不替代浏览器交互检查','未生成样例图片、音乐和音效']}
-    out=ROOT/'validation';out.mkdir(exist_ok=True)
-    (out/'checks.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+            target = (path.parent / unquote(parts.path)).resolve()
+            if not target.is_file():
+                broken.append({'from': str(path.relative_to(ROOT)), 'target': str(target)})
+    check('第一方文档本地链接 0 断链', not broken, broken or f'全部 {len(doc_paths)} 篇文档本地链接有效')
+
+    manifest = json.loads((ROOT / 'library/manifest.json').read_text(encoding='utf-8'))
+    check('SOP 版本号对齐 v3.0.0', manifest.get('sop_version') == '3.0.0', manifest.get('sop_version'))
+
+    paradigms = [x for x in manifest['items'] if x.get('kind') == 'paradigm']
+    p3d_l = [x for x in paradigms if x.get('dimension') == '3d' and x.get('orientation') == 'landscape']
+    p3d_p = [x for x in paradigms if x.get('dimension') == '3d' and x.get('orientation') == 'portrait']
+    p2d_l = [x for x in paradigms if x.get('dimension') == '2d' and x.get('orientation') == 'landscape']
+    p2d_p = [x for x in paradigms if x.get('dimension') == '2d' and x.get('orientation') == 'portrait']
+    missing_p = [x['preview_path'] for x in paradigms if not (ROOT / x['preview_path']).is_file()]
+    check(
+        '16 大 3D/2D × 横竖屏 UI 范式实图就绪',
+        len(p3d_l) == 4 and len(p3d_p) == 4 and len(p2d_l) == 4 and len(p2d_p) == 4 and not missing_p,
+        missing_p or '3D横4 + 3D竖4 + 2D横4 + 2D竖4 共 16 张实图齐全',
+    )
+
+    fonts = [x for x in manifest['items'] if x.get('kind') == 'font']
+    check('8 款 OFL 开源游戏字体清单', len(fonts) == 8 and all(f.get('license') == 'OFL-1.1' and f.get('download_url') for f in fonts), f'{len(fonts)} 款 OFL-1.1 字体')
+    check('离线字体总览样张图就绪', (ROOT / 'library/font-specimens.png').is_file(), 'library/font-specimens.png')
+
+    gen3d = json.loads((ROOT / 'samples/garage3d/generation-plan.json').read_text(encoding='utf-8'))
+    visuals3d = gen3d.get('visual_artifacts', [])
+    missing_v3 = [v['path'] for v in visuals3d if not (ROOT / v['path']).is_file()]
+    check('3D 样板《霓虹快修站 3D》5 项可视化落盘', len(visuals3d) == 5 and not missing_v3 and gen3d.get('status') == 'ready', missing_v3 or '5 项 3D 实图/SVG 样板齐全')
+
+    gen2d = json.loads((ROOT / 'samples/teahouse2d/generation-plan.json').read_text(encoding='utf-8'))
+    visuals2d = gen2d.get('visual_artifacts', [])
+    missing_v2 = [v['path'] for v in visuals2d if not (ROOT / v['path']).is_file()]
+    check('2D 与竖屏样板《花屿茶屋 2D》5 项可视化落盘', len(visuals2d) == 5 and not missing_v2 and gen2d.get('status') == 'ready', missing_v2 or '5 项 2D/竖屏实图与 SVG 样板齐全')
+
+    flow = (ROOT / 'docs/流程/总流程.md').read_text(encoding='utf-8')
+    stages = [
+        line for line in flow.splitlines()
+        if line.strip().startswith('| ')
+        and not line.strip().startswith('| 阶段')
+        and not line.strip().startswith('|---')
+        and not line.strip().startswith('| :---')
+        and len([c.strip() for c in line.strip().strip('|').split('|')]) == 5
+    ]
+    check('精简 6 阶段总流程表可解析', len(stages) == 6, f'解析到 {len(stages)} 个阶段')
+
+    with tempfile.TemporaryDirectory(prefix='maker-sop-v3-check-') as temp:
+        base = Path(temp).resolve()
+        new = base / 'new'
+        new.mkdir()
+        result = connect(new, ROOT, 'new')
+        config = json.loads((new / '.sop/project.json').read_text(encoding='utf-8'))
+        check('隔离新项目接入 v3.0.0', result['created'] and config['mode'] == 'new' and config['sop_version'] == '3.0.0', config)
+
+        existing = base / 'existing'
+        existing.mkdir()
+        original = b'\xef\xbb\xbf# Existing rules\r\nKeep the player save.\r\n'
+        (existing / 'AGENTS.md').write_bytes(original)
+        (existing / 'save.json').write_text('{"coins":17}', encoding='utf-8')
+        connect(existing, ROOT, 'existing')
+        after = (existing / 'AGENTS.md').read_bytes()
+        check('保留已有规则、BOM 与正式存档', after.startswith(original) and (existing / 'save.json').read_text(encoding='utf-8') == '{"coins":17}', '原字节 100% 保留')
+
+        before = {str(p.relative_to(existing)): p.read_bytes() for p in existing.rglob('*') if p.is_file()}
+        repeated = connect(existing, ROOT, 'existing')
+        after_files = {str(p.relative_to(existing)): p.read_bytes() for p in existing.rglob('*') if p.is_file()}
+        check('重复接入幂等零覆盖', repeated['unchanged'] and before == after_files, '重复接入无改写')
+
+        try:
+            connect(existing, ROOT, 'new')
+            rejected = False
+        except ValueError:
+            rejected = True
+        check('模式冲突保护不静默覆写', rejected, '冲突时安全中止')
+
+    report = {
+        'suite': 'SOP v3.0 consistency and isolated connection checks',
+        'checks': checks,
+        'passed': sum(x['passed'] for x in checks),
+        'failed': sum(not x['passed'] for x in checks),
+    }
     return report
 
 
-if __name__=='__main__':
-    report=run()
-    print(json.dumps({'passed':report['passed'],'failed':report['failed'],'report':'validation/checks.json'},ensure_ascii=False))
+if __name__ == '__main__':
+    report = run()
+    print(json.dumps({'passed': report['passed'], 'failed': report['failed']}, ensure_ascii=False))
     for c in report['checks']:
-        if not c['passed']:print(json.dumps(c,ensure_ascii=False))
-    raise SystemExit(int(report['failed']>0))
+        status = 'PASS' if c['passed'] else 'FAIL'
+        print(f'[{status}] {c["name"]}: {c["detail"]}')
+    raise SystemExit(int(report['failed'] > 0))

@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 1280" width="960" height="1280">
+  <defs>
+    <linearGradient id="bgv" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0B1220"/>
+      <stop offset="100%" stop-color="#131E33"/>
+    </linearGradient>
+    <pattern id="gridv" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#1E293B" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="1280" fill="url(#bgv)"/>
+  <rect width="960" height="1280" fill="url(#gridv)" opacity="0.55"/>
+
+  <!-- Header -->
+  <text x="480" y="52" text-anchor="middle" fill="#F8FAFC" font-size="24" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">竖屏 3D / 2D 小游戏多比例安全区与单手拇指热区规范</text>
+  <text x="480" y="82" text-anchor="middle" fill="#94A3B8" font-size="14" font-family="Microsoft YaHei UI, sans-serif">适配 9:19.5 全面屏 / 9:16 标准竖屏（720×1280 基准） / 3:4 平板 · 单手握持零误触</text>
+
+  <!-- Phone Frame (9:19.5 outer bleed) -->
+  <rect x="130" y="108" width="700" height="1136" rx="46" fill="#0F172A" stroke="#334155" stroke-width="2.5" stroke-dasharray="8 6"/>
+  <text x="156" y="138" fill="#64748B" font-size="13" font-family="Microsoft YaHei UI, sans-serif">9:19.5 全面屏上下外扩背景区（仅延展天空/地面/桌面，绝不放交互按钮）</text>
+
+  <!-- 9:16 Standard Viewport (720x1280 ratio scaled inside) -->
+  <rect x="160" y="158" width="640" height="1040" rx="28" fill="#132036" stroke="#38BDF8" stroke-width="2.5"/>
+  <text x="180" y="186" fill="#38BDF8" font-size="13.5" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">9:16 标准逻辑画布（720×1280）</text>
+
+  <!-- Top Status Bar + Notch + TapTap Capsule Avoidance -->
+  <rect x="180" y="200" width="380" height="54" rx="27" fill="#1E293B" stroke="#F59E0B" stroke-width="1.8"/>
+  <circle cx="208" cy="227" r="12" fill="#F59E0B"/>
+  <text x="230" y="233" fill="#F8FAFC" font-size="16" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">金币 18,420 · 关卡 12</text>
+
+  <rect x="576" y="198" width="204" height="56" rx="28" fill="#F43F5E" fill-opacity="0.2" stroke="#FB7185" stroke-width="2" stroke-dasharray="5 4"/>
+  <text x="678" y="231" text-anchor="middle" fill="#FDA4AF" font-size="13.5" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">右上胶囊避让 ≥196dp</text>
+
+  <!-- Secondary info / Floating text dedicated lane -->
+  <rect x="180" y="268" width="240" height="34" rx="10" fill="#0EA5E9" fill-opacity="0.16" stroke="#38BDF8" stroke-dasharray="4 3"/>
+  <text x="196" y="290" fill="#7DD3FC" font-size="12.5" font-family="Microsoft YaHei UI, sans-serif">独立飘字 / 连击通知槽（不压画面）</text>
+
+  <!-- Center 3:4 / Core Visual Playfield (52% height) -->
+  <rect x="192" y="320" width="576" height="516" rx="22" fill="#172A46" stroke="#10B981" stroke-width="2.2" stroke-dasharray="6 4"/>
+  <text x="480" y="546" text-anchor="middle" fill="#F8FAFC" font-size="22" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">核心竖向主视野舞台（占屏 ~52%）</text>
+  <text x="480" y="582" text-anchor="middle" fill="#6EE7B7" font-size="14.5" font-family="Microsoft YaHei UI, sans-serif">3D：俯视岛屿 / 纵深跑道 / 第一人称工作台 / 割草战局</text>
+  <text x="480" y="610" text-anchor="middle" fill="#93C5FD" font-size="14.5" font-family="Microsoft YaHei UI, sans-serif">2D：修仙云台 / 战斗舞台 + 背包区 / 物理合成大容器 / 竖版弹幕</text>
+  <text x="480" y="646" text-anchor="middle" fill="#94A3B8" font-size="13" font-family="Microsoft YaHei UI, sans-serif">所有核心交互目标在 3:4 ~ 9:19.5 任何比例下 100% 完整可见</text>
+
+  <!-- Bottom 34% One-Hand Thumb Golden Zone -->
+  <rect x="180" y="856" width="600" height="284" rx="24" fill="#1E293B" fill-opacity="0.72" stroke="#F59E0B" stroke-width="2"/>
+  <text x="480" y="890" text-anchor="middle" fill="#FBBF24" font-size="16" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">单手大拇指黄金操作区（底部 ~34%）</text>
+  <text x="480" y="916" text-anchor="middle" fill="#CBD5E1" font-size="13" font-family="Microsoft YaHei UI, sans-serif">浮动摇杆 / 左右滑动 / 拖拽合成 / 技能 3 选 1 / 主行动大按钮均收敛于此</text>
+
+  <!-- Simulated Floating Thumb Joystick & Action Dock -->
+  <circle cx="480" cy="984" r="44" fill="#2563EB" fill-opacity="0.22" stroke="#60A5FA" stroke-width="2" stroke-dasharray="4 3"/>
+  <circle cx="480" cy="984" r="18" fill="#60A5FA" fill-opacity="0.8"/>
+  <text x="480" y="1048" text-anchor="middle" fill="#93C5FD" font-size="12.5" font-family="Microsoft YaHei UI, sans-serif">单手浮动摇杆 / 滑动响应带（按触即出，松手隐匿）</text>
+
+  <rect x="206" y="1068" width="166" height="52" rx="14" fill="#0F172A" stroke="#475569"/>
+  <text x="289" y="1099" text-anchor="middle" fill="#E2E8F0" font-size="14" font-family="Microsoft YaHei UI, sans-serif">功能 / 道具 1</text>
+  <rect x="388" y="1068" width="184" height="52" rx="14" fill="#F97316"/>
+  <text x="480" y="1099" text-anchor="middle" fill="#FFFFFF" font-size="15" font-weight="700" font-family="Microsoft YaHei UI, sans-serif">主行动大键 ≥56dp</text>
+  <rect x="588" y="1068" width="166" height="52" rx="14" fill="#0F172A" stroke="#475569"/>
+  <text x="671" y="1099" text-anchor="middle" fill="#E2E8F0" font-size="14" font-family="Microsoft YaHei UI, sans-serif">功能 / 道具 2</text>
+
+  <!-- Bottom Home Indicator Safe Margin -->
+  <rect x="390" y="1166" width="180" height="7" rx="3.5" fill="#64748B"/>
+  <text x="480" y="1190" text-anchor="middle" fill="#94A3B8" font-size="12" font-family="Microsoft YaHei UI, sans-serif">底边留白 ≥28dp 避让全面屏手势条</text>
+</svg>

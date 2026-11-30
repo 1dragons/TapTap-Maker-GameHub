@@ -1,4 +1,4 @@
-"""Compile first-party Markdown and the resource manifest into an offline catalog."""
+"""Compile first-party Markdown and SOP v3.0 resource manifest into an offline catalog."""
 from __future__ import annotations
 import html
 import json
@@ -27,7 +27,11 @@ def render(source: str, path: Path) -> str:
                     dest = (path.parent / unquote(parts.path)).resolve()
                     if dest.is_relative_to(ROOT):
                         relative = dest.relative_to(ROOT).as_posix()
-                        if dest.suffix.lower() == '.md' and (relative == 'README.md' or relative.startswith('docs/') or relative in ('library/使用与授权.md', 'samples/breakfast/样例说明.md')):
+                        if dest.suffix.lower() == '.md' and (
+                            relative == 'README.md'
+                            or relative.startswith('docs/')
+                            or relative in ('library/使用与授权.md', 'samples/garage3d/样例说明.md')
+                        ):
                             token.attrSet('href', '#doc=' + quote(relative, safe=''))
                         else:
                             token.attrSet('href', '../' + quote(relative, safe='/'))
@@ -48,9 +52,11 @@ def render(source: str, path: Path) -> str:
 
 def build() -> dict:
     paths = [ROOT / 'README.md'] + sorted((ROOT / 'docs').rglob('*.md'))
-    paths += [ROOT / 'library/使用与授权.md', ROOT / 'samples/breakfast/样例说明.md']
+    paths += [ROOT / 'library/使用与授权.md', ROOT / 'samples/garage3d/样例说明.md']
     documents = []
     for path in paths:
+        if not path.is_file():
+            continue
         source = path.read_text(encoding='utf-8')
         rel = path.relative_to(ROOT).as_posix()
         title = next((line[2:].strip() for line in source.splitlines() if line.startswith('# ')), path.stem)
@@ -58,27 +64,29 @@ def build() -> dict:
         documents.append({'id': rel, 'title': title, 'category': category, 'text': source, 'html': render(source, path)})
     manifest_path = ROOT / 'library/manifest.json'
     manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.exists() else {'items': []}
-    # The canonical stage table drives the interactive overview; do not maintain a second workflow body.
     flow = (ROOT / 'docs/流程/总流程.md').read_text(encoding='utf-8')
     stages = []
     for line in flow.splitlines():
-        if line.startswith('| ') and not line.startswith('| 阶段'):
-            cells = [cell.strip() for cell in line.strip('|').split('|')]
-            if len(cells) == 5:
+        t = line.strip()
+        if t.startswith('| ') and not t.startswith('| 阶段') and not t.startswith('|---') and not t.startswith('| :---'):
+            cells = [cell.strip() for cell in t.strip('|').split('|')]
+            if len(cells) == 5 and cells[0] and not set(cells[0]) <= set('-:'):
                 stages.append({'name': cells[0], 'input': cells[1], 'work': cells[2], 'pass': cells[3], 'fail': cells[4]})
-    catalog = {'version': '2.0.0', 'documents': documents, 'stages': stages, 'library': manifest,
-               'generation': json.loads((ROOT / 'samples/breakfast/generation-plan.json').read_text(encoding='utf-8'))}
+    gen_path = ROOT / 'samples/garage3d/generation-plan.json'
+    catalog = {
+        'version': manifest.get('sop_version', '3.0.0'),
+        'documents': documents,
+        'stages': stages,
+        'library': manifest,
+        'generation': json.loads(gen_path.read_text(encoding='utf-8')) if gen_path.exists() else None,
+    }
     OUTPUT.mkdir(exist_ok=True)
-    # External JS works on file:// as well as localhost; no fetch or remote dependency.
     (OUTPUT / 'catalog.js').write_text('window.SOP_CATALOG = ' + json.dumps(catalog, ensure_ascii=False) + ';\n', encoding='utf-8')
     fonts = []
     for item in manifest.get('items', []):
-        if item.get('kind') == 'font' and item.get('status') == 'downloaded':
-            weight = {'noto-regular': 400, 'noto-medium': 500, 'noto-bold': 700}.get(item['id'], 400)
+        if item.get('kind') == 'font' and item.get('font_path'):
             url = '../' + item['font_path']
-            fonts.append('@font-face{font-family:"' + item['family'] + '";src:url("' + url + '");font-weight:' + str(weight) + ';font-display:swap;}')
-            if item['id'] in ('noto-medium', 'noto-bold'):
-                fonts.append('@font-face{font-family:"NotoSC-Interface";src:url("' + url + '");font-weight:' + str(weight) + ';font-display:swap;}')
+            fonts.append('@font-face{font-family:"' + item['family'] + '";src:url("' + url + '");font-weight:400 800;font-display:swap;}')
     (OUTPUT / 'fonts.css').write_text('\n'.join(fonts) + '\n', encoding='utf-8')
     return {'documents': len(documents), 'stages': len(stages), 'resources': len(manifest.get('items', []))}
 

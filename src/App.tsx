@@ -66,6 +66,7 @@ export default function App() {
   const [scanning, setScanning] = useState(true);
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [sopTargetProjectId, setSopTargetProjectId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [quickFilter, setQuickFilter] = useState<QuickFilterId>('all');
   const [stageFilter, setStageFilter] = useState<LifecycleStageId | null>(null);
@@ -566,6 +567,12 @@ export default function App() {
                 setStageFilter(null);
                 setQuickFilter('settings');
               }}
+              onOpenSopWorkbench={() => {
+                setSopTargetProjectId(selectedProject.id);
+                setSelectedId(null);
+                setStageFilter(null);
+                setQuickFilter('sop');
+              }}
               onRemoveFromHub={() => handleRemoveProjectsFromHub([selectedProject.path])}
               onRefreshProject={() => refreshSingle(selectedProject)}
               onUpdateMeta={(patch) => handleUpdateProjectMeta(selectedProject, patch)}
@@ -603,6 +610,7 @@ export default function App() {
             <SopCenterView
               projects={projects}
               theme={hubState.theme}
+              initialProjectId={sopTargetProjectId}
               onSelectProject={(id) => setSelectedId(id)}
               onRefreshProjects={scanAll}
             />
