@@ -1,4 +1,5 @@
 import {
+  CompetitorDimension,
   RadarBoardKey,
   RadarBrainstormRequest,
   RadarCacheData,
@@ -6,6 +7,7 @@ import {
   RadarHistorySnapshot,
   RadarPeriodId,
   RadarThemeIdea,
+  SaturationVerdict,
   SopGameDimension,
   SopInspirationRef,
   SopProjectBoard,
@@ -488,16 +490,94 @@ export function buildTrendSummaryText(data: RadarCacheData): string {
   return lines.join('\n');
 }
 
+export interface SaturationBadgeMeta {
+  label: string;
+  shortLabel: string;
+  bg: string;
+  border: string;
+  text: string;
+  dot: string;
+}
+
+export function getSaturationMeta(
+  verdict: SaturationVerdict | undefined,
+  targetDimension: SopGameDimension = '3d'
+): SaturationBadgeMeta {
+  if (verdict === 'blue_ocean') {
+    return {
+      label: '蓝海空缺 · 平台暂未撞车',
+      shortLabel: '蓝海空缺',
+      bg: 'rgba(16,185,129,0.12)',
+      border: 'rgba(16,185,129,0.34)',
+      text: '#059669',
+      dot: '#10B981',
+    };
+  }
+  if (verdict === 'dimension_gap') {
+    const gapText = targetDimension === '3d' ? '2D→3D 跨维升维机会' : '3D→2D 轻量化机会';
+    return {
+      label: `${gapText} · 同维空白`,
+      shortLabel: gapText,
+      bg: 'rgba(124,58,237,0.12)',
+      border: 'rgba(124,58,237,0.34)',
+      text: '#7C3AED',
+      dot: '#8B5CF6',
+    };
+  }
+  if (verdict === 'moderate') {
+    return {
+      label: '轻度竞争 · 需微创新突围',
+      shortLabel: '轻度竞争',
+      bg: 'rgba(245,158,11,0.13)',
+      border: 'rgba(245,158,11,0.35)',
+      text: '#D97706',
+      dot: '#F59E0B',
+    };
+  }
+  if (verdict === 'red_ocean') {
+    return {
+      label: '已撞车红海 · 平台已有同款',
+      shortLabel: '已撞车红海',
+      bg: 'rgba(239,68,68,0.12)',
+      border: 'rgba(239,68,68,0.34)',
+      text: '#DC2626',
+      dot: '#EF4444',
+    };
+  }
+  return {
+    label: '尚未全站查重',
+    shortLabel: '未查重',
+    bg: 'var(--bg-elevated)',
+    border: 'var(--border-subtle)',
+    text: 'var(--text-muted)',
+    dot: '#94A3B8',
+  };
+}
+
+export function getCompetitorDimMeta(dim: CompetitorDimension): {
+  label: string;
+  bg: string;
+  text: string;
+} {
+  if (dim === '3d') {
+    return { label: '3D 立体', bg: 'rgba(37,99,235,0.13)', text: '#2563EB' };
+  }
+  if (dim === '2d') {
+    return { label: '2D 平面', bg: 'rgba(16,185,129,0.13)', text: '#059669' };
+  }
+  return { label: '未标维度', bg: 'var(--bg-elevated)', text: 'var(--text-muted)' };
+}
+
 export function buildExternalIdeaPrompt(
   req: RadarBrainstormRequest,
   data: RadarCacheData
 ): string {
   const dimText =
     req.dimensionPref === '2d'
-      ? '2D 平面小游戏'
+      ? '2D 平面小游戏（如果平台只有重度 3D 版而缺少轻量 2D 版，属于极佳跨维机会）'
       : req.dimensionPref === '3d'
-      ? '3D 立体小游戏'
-      : '2D 或 3D 不限（按玩法最合适推荐）';
+      ? '3D 立体小游戏（特别鼓励寻找「平台已有 2D/像素/文字同款验证过热度，但还缺 3D 立体版」的跨维升维机会）'
+      : '2D 或 3D 不限（按玩法最合适推荐，鼓励跨维差异化）';
   const orientText =
     req.orientationPref === 'portrait'
       ? '竖屏单手 9:16'
@@ -506,6 +586,16 @@ export function buildExternalIdeaPrompt(
       : '横竖屏不限';
   const scopeText =
     req.scopePref === '2weeks' ? '个人 2 周可出可玩 MVP 的轻体量' : '个人 1 个月可打磨完成的精品小游戏';
+
+  const existingMakerTitles = Array.from(
+    new Set(
+      mergeRadarBoards(data.boards)
+        .filter((g) => g.isMaker)
+        .sort((a, b) => b.hits - a.hits)
+        .slice(0, 15)
+        .map((g) => `《${g.title}》`)
+    )
+  );
 
   const refBlock =
     req.references.length > 0
@@ -522,8 +612,8 @@ export function buildExternalIdeaPrompt(
       : '（未指定具体对标游戏，请直接基于下方 TapTap 实时热榜风向发散）';
 
   return [
-    '你是一位精通 TapTap 小游戏（TapTap Maker / UrhoX）与独立游戏立项的资深制作人。',
-    '请结合下面刚刚抓取的 TapTap 实时热度榜风向，帮我构思 **3~4 个适合独立开发者落地的差异化新游戏题材**。',
+    '你是一位精通 TapTap 小游戏（TapTap Maker / UrhoX）与独立游戏立项的资深制作人，擅长发现蓝海空缺与 2D↔3D 跨维升维机会。',
+    '请结合下面刚刚抓取的 TapTap 实时热度榜风向，帮我构思 **3~4 个适合独立开发者落地、且不与 TapTap 现有同维度小游戏撞车的差异化新题材**。',
     '',
     '## 我的创作偏好',
     `- 维度路线：${dimText}`,
@@ -531,6 +621,16 @@ export function buildExternalIdeaPrompt(
     `- 研发体量：${scopeText}`,
     req.focusTags && req.focusTags.length > 0 ? `- 重点关注赛道：${req.focusTags.join('、')}` : '',
     req.userIdeaHint?.trim() ? `- 我已有的模糊想法：${req.userIdeaHint.trim()}` : '',
+    req.excludeTopics && req.excludeTopics.length > 0
+      ? `- 明确排除的已有/撞车题材：${req.excludeTopics.join('、')}`
+      : '',
+    '',
+    '## 反撞车与跨维选材铁律',
+    '1. 严禁重复输出 TapTap 已经泛滥的同维度老套职业模拟器（例如普通食堂打饭、地铁/机场安检、普通开挖掘机、普通养鸡场、普通超市收银、普通煎饼烧烤摆摊）。',
+    '2. 优先给出两类黄金机会：① TapTap 全站暂未出现强同款的冷门高共鸣微题材（蓝海空缺）；② 平台已有 2D/像素/文字版验证玩家爱玩、但明显缺少 3D 第一人称/立体版的跨维升维题材（或反之）。',
+    existingMakerTitles.length > 0
+      ? `3. 以下 TapTap 制造热游当前已在榜，请避开直接撞题：${existingMakerTitles.join('、')}`
+      : '',
     '',
     '## 我挑选的热榜对标游戏',
     refBlock,
@@ -540,7 +640,7 @@ export function buildExternalIdeaPrompt(
     '',
     '## 请按以下结构输出每个提案',
     '1. **暂定游戏名 + 一句话商店钩子**（让玩家 3 秒看懂想点进来）',
-    '2. **题材公式与建议路线**（2D/3D、视角、横/竖屏）',
+    '2. **题材公式、建议维度（2D/3D）与查重关键词**（标明是「蓝海空缺」还是「2D→3D / 3D→2D 跨维机会」）',
     '3. **一句话核心循环**（玩家每秒在做什么操作、获得什么爽感与成长）',
     '4. **借势热榜的理由 & 差异化微创新**（和热榜现有游戏有什么鲜明区别）',
     '5. **首版砍范围建议（不做清单）**（确保我一个人能按期做出好玩原型，不烂尾）',
@@ -563,6 +663,26 @@ export function buildDraftBoardFromIdea(idea: RadarThemeIdea): SopProjectBoard {
     ? 'paradigm-3d-v-island'
     : 'paradigm-tycoon';
 
+  const sat = idea.saturation;
+  const satBadge = sat && sat.verdict !== 'unchecked' ? getSaturationMeta(sat.verdict, idea.dimension).shortLabel : '';
+  const mergedMarketHook =
+    sat && sat.verdict !== 'unchecked'
+      ? `${idea.marketHook}${idea.marketHook ? ' ' : ''}【TapTap 全站查重：${satBadge}】${sat.summary}`
+      : idea.marketHook;
+  const topCompNote =
+    sat && sat.competitors.length > 0
+      ? `（TapTap 已有相近竞品：${sat.competitors
+          .slice(0, 3)
+          .map(
+            (c) =>
+              `《${c.title}》[${
+                c.detectedDimension === 'unknown' ? '未标维度' : c.detectedDimension.toUpperCase()
+              }]`
+          )
+          .join('、')}）`
+      : '';
+  const mergedRiskNote = topCompNote ? `${idea.riskNote}${idea.riskNote ? ' ' : ''}${topCompNote}` : idea.riskNote;
+
   return {
     version: '3.0.0',
     boardSchemaVersion: 2,
@@ -580,9 +700,9 @@ export function buildDraftBoardFromIdea(idea: RadarThemeIdea): SopProjectBoard {
     inspiration: {
       source: 'ai',
       tagline: idea.tagline,
-      marketHook: idea.marketHook,
+      marketHook: mergedMarketHook,
       twist: idea.twist,
-      riskNote: idea.riskNote,
+      riskNote: mergedRiskNote,
       referenceGames: idea.inspiredBy,
       createdAt: idea.createdAt,
     },

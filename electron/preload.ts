@@ -14,12 +14,15 @@ import {
   ProjectTelemetry,
   ProjectUserMeta,
   QuickNoteItem,
+  RadarBrainstormProgress,
   RadarBrainstormRequest,
   RadarBrainstormResult,
   RadarCacheData,
   RadarFetchProgress,
   RadarFetchResult,
   RadarThemeIdea,
+  RadarTopicCheckRequest,
+  RadarTopicCheckResult,
   SopBoardSaveResult,
   SopConnectResult,
   SopCreateGameOptions,
@@ -64,6 +67,13 @@ const api = {
   },
   brainstormRadarIdeas: (req: RadarBrainstormRequest): Promise<RadarBrainstormResult> =>
     ipcRenderer.invoke('hub:brainstormRadarIdeas', req),
+  onRadarBrainstormProgress: (cb: (p: RadarBrainstormProgress) => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, p: RadarBrainstormProgress) => cb(p);
+    ipcRenderer.on('radar:brainstorm-progress', listener);
+    return () => ipcRenderer.removeListener('radar:brainstorm-progress', listener);
+  },
+  checkRadarTopicSaturation: (req: RadarTopicCheckRequest): Promise<RadarTopicCheckResult> =>
+    ipcRenderer.invoke('hub:checkRadarTopicSaturation', req),
   saveRadarIdea: (idea: RadarThemeIdea): Promise<RadarThemeIdea[]> =>
     ipcRenderer.invoke('hub:saveRadarIdea', idea),
   deleteRadarIdea: (ideaId: string): Promise<RadarThemeIdea[]> =>

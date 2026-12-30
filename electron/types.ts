@@ -867,12 +867,54 @@ export interface RadarHistorySnapshot {
   items: [string, number, number][]; // [appId, rank, hits]
 }
 
+export type CompetitorDimension = '3d' | '2d' | 'unknown';
+
+export type SaturationVerdict =
+  | 'blue_ocean'
+  | 'dimension_gap'
+  | 'moderate'
+  | 'red_ocean'
+  | 'unchecked';
+
+export interface RadarCompetitorItem {
+  id: string;
+  title: string;
+  icon?: string;
+  hits: number;
+  fans: number;
+  score?: string;
+  tags: string[];
+  recText?: string;
+  description?: string;
+  isMaker: boolean;
+  isMiniApp: boolean;
+  detectedDimension: CompetitorDimension;
+  dimensionEvidence?: string;
+  storeUrl: string;
+}
+
+export interface RadarSaturationCheck {
+  checkedAt: string;
+  keywords: string[];
+  targetDimension: SopGameDimension;
+  verdict: SaturationVerdict;
+  summary: string;
+  totalMatched: number;
+  sameDimCount: number;
+  otherDimCount: number;
+  unknownDimCount: number;
+  makerCount: number;
+  competitors: RadarCompetitorItem[];
+  error?: string;
+}
+
 export interface RadarThemeIdea {
   id: string;
   createdAt: string;
   title: string;
   tagline: string;
   genreTags: string[];
+  searchKeywords?: string[];
   dimension: SopGameDimension;
   perspective: SopGamePerspective;
   orientation: 'landscape' | 'portrait';
@@ -882,6 +924,7 @@ export interface RadarThemeIdea {
   outOfScope: string;
   riskNote: string;
   inspiredBy: SopInspirationRef[];
+  saturation?: RadarSaturationCheck;
   saved?: boolean;
   model?: string;
 }
@@ -920,12 +963,36 @@ export interface RadarBrainstormRequest {
   scopePref: '2weeks' | '1month';
   userIdeaHint?: string;
   reasoningEffort?: AiReasoningEffort;
+  autoCheckTapTap?: boolean;
+  autoExcludeSaturated?: boolean;
+  excludeTopics?: string[];
+}
+
+export interface RadarBrainstormProgress {
+  stage: 'generating' | 'checking' | 'regenerating' | 'done';
+  message: string;
+  current?: number;
+  total?: number;
 }
 
 export interface RadarBrainstormResult {
   ok: boolean;
   ideas?: RadarThemeIdea[];
+  excludedIdeas?: RadarThemeIdea[];
   model?: string;
   durationMs?: number;
+  regeneratedCount?: number;
+  error?: string;
+}
+
+export interface RadarTopicCheckRequest {
+  keywords: string[];
+  targetDimension: SopGameDimension;
+  ideaId?: string;
+}
+
+export interface RadarTopicCheckResult {
+  ok: boolean;
+  check?: RadarSaturationCheck;
   error?: string;
 }

@@ -32,6 +32,7 @@ import {
 import {
   RadarAutoRecorder,
   brainstormRadarIdeas,
+  checkRadarTopicSaturation,
   deleteRadarIdea,
   fetchTapTapRadar,
   getCachedRadarData,
@@ -52,6 +53,7 @@ import {
   QuickNoteItem,
   RadarBrainstormRequest,
   RadarThemeIdea,
+  RadarTopicCheckRequest,
   SopSkillInstallOptions,
   StageTodoItem,
   UpdateCheckResult,
@@ -373,7 +375,12 @@ app.whenReady().then(() => {
     })
   );
   ipcMain.handle('hub:brainstormRadarIdeas', (_e, req: RadarBrainstormRequest) =>
-    brainstormRadarIdeas(store, req)
+    brainstormRadarIdeas(store, req, (progress) => {
+      mainWindow?.webContents.send('radar:brainstorm-progress', progress);
+    })
+  );
+  ipcMain.handle('hub:checkRadarTopicSaturation', (_e, req: RadarTopicCheckRequest) =>
+    checkRadarTopicSaturation(store, req)
   );
   ipcMain.handle('hub:saveRadarIdea', (_e, idea: RadarThemeIdea) => saveRadarIdea(store, idea));
   ipcMain.handle('hub:deleteRadarIdea', (_e, ideaId: string) => deleteRadarIdea(store, ideaId));

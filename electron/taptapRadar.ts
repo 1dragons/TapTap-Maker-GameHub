@@ -5,17 +5,24 @@ import { runJsonChatCompletion } from './aiClient';
 import { HubStore } from './store';
 import { getLocalDateKey } from './taptapStats';
 import {
+  CompetitorDimension,
   RadarBoardKey,
+  RadarBrainstormProgress,
   RadarBrainstormRequest,
   RadarBrainstormResult,
   RadarCacheData,
   RadarCalendarData,
   RadarCalendarItem,
+  RadarCompetitorItem,
   RadarFetchProgress,
   RadarFetchResult,
   RadarGameItem,
   RadarHistorySnapshot,
+  RadarSaturationCheck,
   RadarThemeIdea,
+  RadarTopicCheckRequest,
+  RadarTopicCheckResult,
+  SaturationVerdict,
   SopGameDimension,
   SopGamePerspective,
   SopInspirationRef,
@@ -161,6 +168,13 @@ function normalizeScore(raw: unknown): string | undefined {
 function buildXua(uuid: string): string {
   return encodeURIComponent(
     `V=1&PN=WebApp&LANG=zh_CN&VN_CODE=100000000&LOC=CN&PLT=PC&DS=Android&UID=${uuid}&OS=Windows&OSV=10&DT=PC`
+  );
+}
+
+// TapTap search/v2/app rejects DT=PC in X-UA; omitting DT returns clean full-site search results
+function buildSearchXua(uuid: string): string {
+  return encodeURIComponent(
+    `V=1&PN=WebApp&LANG=zh_CN&VN_CODE=102&VN=0.1.0&LOC=CN&PLT=PC&DS=Android&UID=${uuid}&OS=Windows&OSV=10`
   );
 }
 
@@ -567,19 +581,535 @@ function sanitizeOrientation(
   return s.includes('portrait') || s.includes('竖') ? 'portrait' : 'landscape';
 }
 
+// =========================================================================
+// TapTap Full-Site Topic Saturation Check & 2D/3D Competitor Dimension Radar
+// =========================================================================
+
+const DIM_3D_STRONG_RE =
+  /(?<![a-z0-9])3d(?![a-z0-9])|第一人称|第三人称|低多边形|low\s*poly|低模|立体空间|立体场景|立体视角|全景视角|驾驶舱|写实3d|3d建模|3d画面|3d视角|3d物理|3d模拟|3d世界|立体建模|第一视角|(?<![a-z0-9])fpv(?![a-z0-9])|(?<![a-z0-9])tps(?![a-z0-9])|虚幻引擎|ue5/i;
+
+const DIM_2D_STRONG_RE =
+  /(?<![a-z0-9])2d(?![a-z0-9])|像素风|像素|手绘风|手绘画风|手绘|横版过关|横版卷轴|横版|平面视角|平面|火柴人|简笔画|纸片|文字冒险|文字剧情|纯文字|卡通手绘|剪影|剪纸风|水墨画风|水墨风|漫画风|绘本风|点击消除|合成消除|消消乐|文字模拟|(?<![a-z0-9])avg(?![a-z0-9])/i;
+
+const DIM_2D_TAG_SET = new Set([
+  '2D',
+  '2d',
+  '像素',
+  '像素风',
+  '文字',
+  '文字冒险',
+  '卡牌',
+  '纸牌',
+  '战棋',
+  '手绘',
+  '火柴人',
+  '横版',
+  '消除',
+  '合成',
+  '连连看',
+  '拼图',
+  '涂鸦',
+  '国风水墨',
+  '漫画',
+  '二次元',
+]);
+
+const DIM_3D_TAG_SET = new Set([
+  '3D',
+  '3d',
+  '3D画面',
+  '第一人称',
+  '第三人称',
+  'FPS',
+  'TPS',
+  '低多边形',
+  '写实',
+  '开放世界',
+  '驾驶',
+  'VR',
+]);
+
+function inferCompetitorDimension(
+  title: string,
+  tags: string[],
+  recText?: string,
+  description?: string
+): { dimension: CompetitorDimension; evidence?: string } {
+  const titleTagsText = `${title} ${tags.join(' ')}`;
+  const fullText = `${titleTagsText} ${recText || ''} ${description || ''}`;
+
+  const hit3dTitle = titleTagsText.match(DIM_3D_STRONG_RE);
+  const hit2dTitle = titleTagsText.match(DIM_2D_STRONG_RE);
+  if (hit3dTitle && !hit2dTitle) {
+    return { dimension: '3d', evidence: `标题/标签含「${hit3dTitle[0].trim()}」` };
+  }
+  if (hit2dTitle && !hit3dTitle) {
+    return { dimension: '2d', evidence: `标题/标签含「${hit2dTitle[0].trim()}」` };
+  }
+
+  for (const t of tags) {
+    if (DIM_3D_TAG_SET.has(t)) return { dimension: '3d', evidence: `标签「${t}」` };
+  }
+  for (const t of tags) {
+    if (DIM_2D_TAG_SET.has(t)) return { dimension: '2d', evidence: `标签「${t}」` };
+  }
+
+  const hit3dFull = fullText.match(DIM_3D_STRONG_RE);
+  const hit2dFull = fullText.match(DIM_2D_STRONG_RE);
+  if (hit3dFull && !hit2dFull) {
+    return { dimension: '3d', evidence: `简介含「${hit3dFull[0].trim()}」` };
+  }
+  if (hit2dFull && !hit3dFull) {
+    return { dimension: '2d', evidence: `简介含「${hit2dFull[0].trim()}」` };
+  }
+
+  // Soft 2D heuristic: cartoon + vertical/idle/casual/cooking without any 3D hint
+  if (
+    tags.includes('卡通') &&
+    (tags.includes('竖屏') || tags.includes('放置') || tags.includes('休闲') || tags.includes('经营')) &&
+    !hit3dFull
+  ) {
+    return { dimension: '2d', evidence: '标签偏向 2D 卡通轻游' };
+  }
+
+  return { dimension: 'unknown' };
+}
+
+function normalizeKw(raw: string): string {
+  return String(raw || '')
+    .replace(/[《》「」【】“”"'：:！!？?·\-\s_—（）().,，。/\\]+/g, '')
+    .trim();
+}
+
+// Generic game-title suffixes that cause false positives when matched alone (e.g. "安检模拟器" -> "祖宗模拟器")
+const GENERIC_TOPIC_SUFFIX_RE =
+  /(模拟器|小游戏|大亨|物语|大师|人生|传说|世界|合集|故事|日记|工坊|奇遇|达人|专家|之王|之战|冒险|经营|养成|游戏|模拟)$/g;
+
+const GENERIC_BIGRAMS = new Set([
+  '模拟',
+  '拟器',
+  '游戏',
+  '小游',
+  '大亨',
+  '大师',
+  '人生',
+  '传说',
+  '世界',
+  '经营',
+  '养成',
+  '冒险',
+  '小镇',
+  '都市',
+  '我的',
+  '超级',
+  '真实',
+  '疯狂',
+  '解压',
+  '我要',
+  '修理',
+  '修复',
+  '制作',
+  '合成',
+  '阿姨',
+  '师傅',
+  '老板',
+  '大叔',
+]);
+
+function extractCoreTopicKeyword(raw: string): string {
+  let kw = normalizeKw(raw).toLowerCase();
+  // Repeatedly strip trailing generic game suffixes while keeping at least 2 meaningful chars
+  for (let i = 0; i < 3; i++) {
+    const stripped = kw.replace(GENERIC_TOPIC_SUFFIX_RE, '');
+    if (stripped.length >= 2 && stripped !== kw) {
+      kw = stripped;
+    } else {
+      break;
+    }
+  }
+  return kw;
+}
+
+function isRelevantCompetitor(
+  title: string,
+  tags: string[],
+  recText: string | undefined,
+  description: string | undefined,
+  keyword: string
+): boolean {
+  const kw = extractCoreTopicKeyword(keyword);
+  if (!kw || kw.length < 2) return false;
+  const normTitle = normalizeKw(title).toLowerCase();
+  const normAll = normalizeKw(`${title}${tags.join('')}${recText || ''}${description || ''}`).toLowerCase();
+
+  // 1. Direct full core keyword hit in title or description/tags
+  if (normTitle.includes(kw)) return true;
+  if (normAll.includes(kw)) return true;
+
+  // 2. 3-character keywords (e.g. "修马蹄", "养鸡场", "沙威玛"):
+  //    Require all 3 chars in title, or non-generic 2-char suffix + leading char in body
+  if (kw.length === 3) {
+    const chars = Array.from(kw);
+    if (chars.every((ch) => normTitle.includes(ch))) return true;
+    const tail2 = kw.slice(1);
+    if (!GENERIC_BIGRAMS.has(tail2) && normTitle.includes(tail2) && normAll.includes(chars[0])) {
+      return true;
+    }
+    return false;
+  }
+
+  // 3. 4+ character compound keywords (e.g. "食堂打饭", "地铁安检", "古籍修复", "机械表修理"):
+  //    Require BOTH head & tail segments to appear (allows words in between like "食堂手稳打饭"),
+  //    OR >=75% character overlap in title + at least one bigram hit (catches "古籍修复" vs "古物修复铺"
+  //    while rejecting "地铁安检" vs "地铁跑酷" or "机械表修理" vs "汽车修理工").
+  if (kw.length >= 4) {
+    const head2 = kw.slice(0, 2);
+    const tail2 = kw.slice(-2);
+    if (normAll.includes(head2) && normAll.includes(tail2)) return true;
+
+    const bigrams: string[] = [];
+    for (let i = 0; i <= kw.length - 2; i++) {
+      bigrams.push(kw.slice(i, i + 2));
+    }
+    const titleBigramHits = bigrams.filter((bg) => normTitle.includes(bg));
+    const meaningfulTitleHits = titleBigramHits.filter((bg) => !GENERIC_BIGRAMS.has(bg));
+    if (meaningfulTitleHits.length >= 2) return true;
+
+    const uniqChars = Array.from(new Set(Array.from(kw)));
+    const titleCharHits = uniqChars.filter((ch) => normTitle.includes(ch)).length;
+    if (titleBigramHits.length >= 1 && titleCharHits / uniqChars.length >= 0.75) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function extractFallbackKeywords(title: string, genreTags: string[]): string[] {
+  const cleanTitle = title
+    .replace(/[《》「」【】！!？?]/g, ' ')
+    .split(/[：:·\-—\s]+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2 && s.length <= 8);
+  const picked: string[] = [];
+  for (const part of cleanTitle) {
+    if (!picked.includes(part)) picked.push(part);
+    if (picked.length >= 2) break;
+  }
+  if (picked.length === 0 && genreTags.length > 0) {
+    picked.push(genreTags.slice(0, 2).join(''));
+  }
+  return picked.slice(0, 2);
+}
+
+async function searchTapTapAppsByKeyword(
+  keyword: string,
+  searchXua: string,
+  limit = 8
+): Promise<RadarCompetitorItem[]> {
+  const kw = keyword.trim();
+  if (!kw) return [];
+  const url = `https://www.taptap.cn/webapiv2/search/v2/app?kw=${encodeURIComponent(kw)}&from=0&limit=${limit}&X-UA=${searchXua}`;
+  const json = await fetchTapTapPublicJson(url, 10000);
+  const list = Array.isArray(json?.data?.list) ? json.data.list : [];
+  const out: RadarCompetitorItem[] = [];
+
+  for (const it of list) {
+    const app = it?.app || it;
+    if (!app || !app.id) continue;
+    const id = String(app.id).trim();
+    if (!/^\d+$/.test(id)) continue;
+    const title = String(app.title || '').trim();
+    if (!title) continue;
+
+    const stat = app.stat || {};
+    const tags: string[] = Array.isArray(app.tags)
+      ? app.tags.map((t: any) => String(t?.value || '').trim()).filter(Boolean)
+      : [];
+    const recText = decodeHtmlText(app.rec_text) || undefined;
+    const description = decodeHtmlText(app.description?.text).slice(0, 360) || undefined;
+
+    if (!isRelevantCompetitor(title, tags, recText, description, kw)) {
+      continue;
+    }
+
+    const dimInfo = inferCompetitorDimension(title, tags, recText, description);
+    out.push({
+      id,
+      title,
+      icon: app.icon?.small_url || app.icon?.medium_url || app.icon?.url || undefined,
+      hits: Number(stat.hits_total || stat.hits_total_val || 0) || 0,
+      fans: Number(stat.fans_count || 0) || 0,
+      score: normalizeScore(stat.rating?.score),
+      tags,
+      recText,
+      description,
+      isMaker: tags.includes(MAKER_TAG),
+      isMiniApp: Boolean(app.miniapp),
+      detectedDimension: dimInfo.dimension,
+      dimensionEvidence: dimInfo.evidence,
+      storeUrl: `https://www.taptap.cn/app/${id}`,
+    });
+  }
+  return out;
+}
+
+function judgeSaturation(
+  keywords: string[],
+  targetDimension: SopGameDimension,
+  competitors: RadarCompetitorItem[]
+): RadarSaturationCheck {
+  const otherDim: CompetitorDimension = targetDimension === '3d' ? '2d' : '3d';
+  const targetLabel = targetDimension === '3d' ? '3D 立体' : '2D 平面';
+  const otherLabel = targetDimension === '3d' ? '2D 平面' : '3D 立体';
+
+  const sameDim = competitors.filter((c) => c.detectedDimension === targetDimension);
+  const diffDim = competitors.filter((c) => c.detectedDimension === otherDim);
+  const unknownDim = competitors.filter((c) => c.detectedDimension === 'unknown');
+  const makerCount = competitors.filter((c) => c.isMaker).length;
+
+  const isNotableHeat = (c: RadarCompetitorItem) => c.hits >= 5000 || c.fans >= 3000;
+  const sameDimNotable = sameDim.filter(isNotableHeat).length;
+  const unknownNotable = unknownDim.filter(isNotableHeat).length;
+  const totalNotable = competitors.filter(isNotableHeat).length;
+
+  let verdict: SaturationVerdict = 'blue_ocean';
+  let summary = '';
+
+  const topTitle = competitors[0]?.title || '';
+
+  if (
+    competitors.length === 0 ||
+    (competitors.length === 1 && !isNotableHeat(competitors[0]) && !competitors[0].isMaker && competitors[0].fans < 500)
+  ) {
+    verdict = 'blue_ocean';
+    summary =
+      competitors.length === 0
+        ? `TapTap 全站未搜到强相关同款（关键词：${keywords.join(' / ')}），属于空白蓝海题材，适合抢先占位！`
+        : `全站仅查到 1 款极早期低关注作品《${topTitle}》，整体仍属蓝海空缺。`;
+  } else if (
+    sameDim.length === 0 &&
+    diffDim.length >= 1 &&
+    (unknownNotable === 0 || (diffDim.length >= 2 && unknownNotable <= 1))
+  ) {
+    verdict = 'dimension_gap';
+    const unknownHint =
+      unknownDim.length > 0 ? `（另有 ${unknownDim.length} 款未标维度，建议点开确认画风）` : '';
+    summary =
+      targetDimension === '3d'
+        ? `2D→3D 升维机会！平台已有 ${diffDim.length} 款 2D 同题材验证过玩法，但未检出明确 3D 同款${unknownHint}，非常适合用 3D 视角突围。`
+        : `3D→2D 轻量化机会！平台已有 ${diffDim.length} 款 3D 同题材，但未检出明确 2D 同款${unknownHint}，适合做上手更快的 2D 小游戏。`;
+  } else if (
+    (sameDim.length >= 1 && (sameDimNotable >= 1 || sameDim.length >= 2 || makerCount >= 2)) ||
+    (sameDim.length === 0 &&
+      diffDim.length === 0 &&
+      ((competitors.length >= 4 && makerCount >= 2) ||
+        (competitors.length >= 3 && totalNotable >= 2) ||
+        (competitors.length >= 2 && makerCount >= 2 && totalNotable >= 1))) ||
+    (sameDim.length >= 1 && competitors.length >= 3 && totalNotable >= 2)
+  ) {
+    verdict = 'red_ocean';
+    const dimBreakdown = [
+      sameDim.length > 0 ? `${sameDim.length} 款同为 ${targetLabel}` : '',
+      diffDim.length > 0 ? `${diffDim.length} 款为 ${otherLabel}` : '',
+      makerCount > 0 ? `${makerCount} 款 TapTap 制造` : '',
+    ]
+      .filter(Boolean)
+      .join('、');
+    summary = `已撞车红海！全站查出 ${competitors.length} 款同题材游戏（${dimBreakdown || '多款高热已上线'}），代表作《${topTitle}》，建议避开或切换切入点。`;
+  } else {
+    verdict = 'moderate';
+    summary =
+      diffDim.length > 0 && sameDim.length === 0
+        ? `潜在跨维机会（需核实画风）！未检出明确 ${targetLabel} 同款，已检出 ${diffDim.length} 款 ${otherLabel}${
+            unknownDim.length > 0 ? ` 及 ${unknownDim.length} 款未标维度竞品` : ''
+          }，点开竞品商店页确认它们不是 ${targetLabel} 即可升维切入。`
+        : `全站存在 ${competitors.length} 款相近题材（${
+            sameDim.length > 0 ? `含 ${sameDim.length} 款 ${targetLabel}` : '多为未标维度或轻度作品'
+          }），如做此题需靠核心机制微创新拉开明显差距。`;
+  }
+
+  return {
+    checkedAt: new Date().toISOString(),
+    keywords,
+    targetDimension,
+    verdict,
+    summary,
+    totalMatched: competitors.length,
+    sameDimCount: sameDim.length,
+    otherDimCount: diffDim.length,
+    unknownDimCount: unknownDim.length,
+    makerCount,
+    competitors: competitors.slice(0, 8),
+  };
+}
+
+async function runSaturationCheckInternal(
+  file: PersistedRadarFile,
+  keywords: string[],
+  targetDimension: SopGameDimension
+): Promise<RadarSaturationCheck> {
+  const cleanKws = Array.from(
+    new Set(keywords.map((k) => String(k || '').trim()).filter((k) => k.length >= 2))
+  ).slice(0, 2);
+
+  if (cleanKws.length === 0) {
+    return {
+      checkedAt: new Date().toISOString(),
+      keywords: [],
+      targetDimension,
+      verdict: 'unchecked',
+      summary: '缺少有效查重关键词',
+      totalMatched: 0,
+      sameDimCount: 0,
+      otherDimCount: 0,
+      unknownDimCount: 0,
+      makerCount: 0,
+      competitors: [],
+    };
+  }
+
+  const searchXua = buildSearchXua(file.uuid);
+  const byId = new Map<string, RadarCompetitorItem>();
+
+  // 1. Cross-check local cached 3 boards first (zero latency)
+  const localAll = [...file.boards.hot, ...file.boards.new, ...file.boards.game_jam];
+  for (const g of localAll) {
+    if (cleanKws.some((kw) => isRelevantCompetitor(g.title, g.tags, g.recText, g.description, kw))) {
+      const dimInfo = inferCompetitorDimension(g.title, g.tags, g.recText, g.description);
+      if (!byId.has(g.id)) {
+        byId.set(g.id, {
+          id: g.id,
+          title: g.title,
+          icon: g.icon,
+          hits: g.hits,
+          fans: g.fans,
+          score: g.score,
+          tags: g.tags,
+          recText: g.recText,
+          description: g.description,
+          isMaker: g.isMaker,
+          isMiniApp: g.isMiniApp,
+          detectedDimension: dimInfo.dimension,
+          dimensionEvidence: dimInfo.evidence,
+          storeUrl: g.storeUrl,
+        });
+      }
+    }
+  }
+
+  // 2. Live TapTap full-site search (catches unpublished-to-top-boards & long-tail TapTap Maker games)
+  let searchError: string | undefined;
+  for (let i = 0; i < cleanKws.length; i++) {
+    if (i > 0) await sleep(200);
+    try {
+      const found = await searchTapTapAppsByKeyword(cleanKws[i], searchXua, 8);
+      for (const item of found) {
+        const prev = byId.get(item.id);
+        if (!prev || item.hits > prev.hits || item.fans > prev.fans) {
+          byId.set(item.id, item);
+        }
+      }
+    } catch (err: any) {
+      searchError = err?.message || '全站查重请求失败';
+      if (err instanceof RateLimitError) break;
+    }
+  }
+
+  const mergedCompetitors = Array.from(byId.values()).sort(
+    (a, b) => (b.hits + b.fans) - (a.hits + a.fans)
+  );
+  const verdictResult = judgeSaturation(cleanKws, targetDimension, mergedCompetitors);
+  if (searchError && mergedCompetitors.length === 0) {
+    verdictResult.error = searchError;
+  }
+  return verdictResult;
+}
+
+export async function checkRadarTopicSaturation(
+  store: HubStore,
+  req: RadarTopicCheckRequest
+): Promise<RadarTopicCheckResult> {
+  const file = loadRadarFile(store);
+  try {
+    const check = await runSaturationCheckInternal(file, req.keywords || [], req.targetDimension || '3d');
+    if (req.ideaId) {
+      const idx = file.savedIdeas.findIndex((x) => x.id === req.ideaId);
+      if (idx >= 0) {
+        file.savedIdeas[idx] = { ...file.savedIdeas[idx], saturation: check };
+        saveRadarFile(store, file);
+      }
+    }
+    return { ok: true, check };
+  } catch (err: any) {
+    return { ok: false, error: err?.message || '查重失败' };
+  }
+}
+
+function parseIdeasFromAiResponse(
+  rawIdeas: any[],
+  req: RadarBrainstormRequest,
+  refs: SopInspirationRef[],
+  model: string | undefined,
+  maxCount = 4
+): RadarThemeIdea[] {
+  const nowIso = new Date().toISOString();
+  return rawIdeas
+    .filter((x: any) => x && typeof x.title === 'string' && x.title.trim())
+    .slice(0, maxCount)
+    .map((x: any, idx: number) => {
+      const dim = sanitizeDimension(x.dimension, req.dimensionPref);
+      const persp = sanitizePerspective(x.perspective, dim);
+      const orient = sanitizeOrientation(x.orientation, req.orientationPref);
+      const genreTags = Array.isArray(x.genreTags)
+        ? x.genreTags.map((t: any) => String(t || '').trim()).filter(Boolean).slice(0, 5)
+        : [];
+      const rawSearchKws = Array.isArray(x.searchKeywords)
+        ? x.searchKeywords.map((k: any) => String(k || '').trim()).filter((k: string) => k.length >= 2).slice(0, 2)
+        : [];
+      const searchKeywords =
+        rawSearchKws.length > 0 ? rawSearchKws : extractFallbackKeywords(String(x.title), genreTags);
+
+      return {
+        id: `idea-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: nowIso,
+        title: String(x.title).trim(),
+        tagline: String(x.tagline || '').trim(),
+        genreTags,
+        searchKeywords,
+        dimension: dim,
+        perspective: persp,
+        orientation: orient,
+        coreLoop: String(x.coreLoop || '').trim(),
+        marketHook: String(x.marketHook || '').trim(),
+        twist: String(x.twist || '').trim(),
+        outOfScope: String(x.outOfScope || '').trim(),
+        riskNote: String(x.riskNote || '').trim(),
+        inspiredBy: refs,
+        saved: true,
+        model,
+      };
+    });
+}
+
 export async function brainstormRadarIdeas(
   store: HubStore,
-  req: RadarBrainstormRequest
+  req: RadarBrainstormRequest,
+  onProgress?: (p: RadarBrainstormProgress) => void
 ): Promise<RadarBrainstormResult> {
+  const startedAt = Date.now();
   const config = store.getState().settings.ai;
   const refs = Array.isArray(req.references) ? req.references.slice(0, 6) : [];
   const focusTags = Array.isArray(req.focusTags) ? req.focusTags.slice(0, 8) : [];
+  const autoCheck = req.autoCheckTapTap !== false;
+  const autoExclude = autoCheck && req.autoExcludeSaturated !== false;
+  const file = loadRadarFile(store);
 
   const dimRule =
     req.dimensionPref === '2d'
-      ? '必须全部设计为 2D 平面小游戏'
+      ? '必须全部设计为 2D 平面小游戏（如果平台只有重度 3D 版而缺少轻量 2D 版，是绝佳跨维机会）'
       : req.dimensionPref === '3d'
-      ? '必须全部设计为 3D 立体小游戏（优先第一人称或俯视角轻体量）'
+      ? '必须全部设计为 3D 立体小游戏（优先第一人称或俯视角轻体量；特别鼓励寻找“平台已有 2D/像素/文字同款验证了热度，但还缺 3D 立体版”的升维机会！）'
       : '可根据题材特点灵活选择最适合的 2D 平面或 3D 立体路线';
 
   const orientRule =
@@ -594,33 +1124,47 @@ export async function brainstormRadarIdeas(
       ? '1 人 2 周内可跑通 MVP 上架的极轻体量小游戏（严控美术与系统数量）'
       : '1 人 1 个月左右可打磨完成的精品独立小游戏';
 
-  const systemPrompt = [
-    '你是深耕 TapTap 小游戏（TapTap Maker / UrhoX）与独立游戏爆款立项的资深制作人。',
-    '请结合当前 TapTap 热度榜真实数据与玩家偏好，为开发者构思 3~4 个「高传播、易上手、有差异化微创新、个人开发者能做完」的新游戏立项提案。',
-    '核心原则：',
-    '1. 绝不直接照搬大厂重度 MMO/二次元抽卡/重数值堆砌，聚焦“高记忆点题材 + 爽快核心循环 + 1 个鲜明微创新”。',
-    '2. 每个提案的「一句话核心循环」必须具体到玩家每秒在做什么操作、获得什么爽感与成长。',
-    '3. 明确给出「首版砍范围建议（outOfScope）」和「潜在风险提示（riskNote）」，防止新手做烂尾。',
-    '严格只输出合法 JSON 对象，不要输出任何额外说明文字。',
-    'JSON 格式：',
-    '{',
-    '  "ideas": [',
-    '    {',
-    '      "title": "吸引人的暂定中文游戏名（4~12字）",',
-    '      "tagline": "一句让人想点进来的商店宣传钩子（12~26字）",',
-    '      "genreTags": ["标签1", "标签2", "标签3"],',
-    '      "dimension": "2d 或 3d",',
-    '      "perspective": "3d选 fpv-3d/tps-3d/iso-3d；2d选 2d-cozy/2d-casual/2d-card/2d-action",',
-    '      "orientation": "landscape 或 portrait",',
-    '      "coreLoop": "30~75字，写清玩家扮演谁、反复做什么核心操作、获得什么即刻反馈与局内外成长",',
-    '      "marketHook": "25~60字，说明借了当下热榜哪股风、为什么 TapTap 玩家会爱看爱点",',
-    '      "twist": "25~60字，相对现有爆款的 1~2 个差异化微创新记忆点",',
-    '      "outOfScope": "20~55字，首版明确砍掉哪些大坑，确保 1 个人能顺利做完",',
-    '      "riskNote": "15~45字，最需要注意的手感/留存/美术风险"',
-    '    }',
-    '  ]',
-    '}',
-  ].join('\n');
+  // Pull top 15 TapTap Maker titles already on charts so AI avoids cloning obvious existing hits
+  const existingMakerTitles = Array.from(
+    new Set(
+      [...file.boards.hot, ...file.boards.new, ...file.boards.game_jam]
+        .filter((g) => g.isMaker)
+        .sort((a, b) => b.hits - a.hits)
+        .slice(0, 18)
+        .map((g) => g.title)
+    )
+  );
+
+  const buildSystemPrompt = (countText: string) =>
+    [
+      '你是深耕 TapTap 小游戏（TapTap Maker / UrhoX）与独立游戏爆款立项的资深制作人，极其擅长发现「蓝海空缺」和「跨维度升维机会（如平台已有 2D 但缺 3D，或有 3D 但缺轻 2D）」。',
+      `请结合当前 TapTap 热度榜真实数据与玩家偏好，为开发者构思 ${countText} 个「高传播、易上手、有差异化微创新、在 TapTap 上不与现有热门小游戏同维度撞车、个人开发者能做完」的新游戏立项提案。`,
+      '反撞车核心铁律：',
+      '1. 严格避开 TapTap 制造已经泛滥的老套职业模拟（如普通食堂打饭、地铁/机场普通安检、普通开挖掘机、普通超市收银、普通养鸡场、普通煎饼烧烤摆摊），除非你能给出真正跨维或极大反差的新鲜切入点！',
+      '2. 特别欢迎两类黄金题材：① TapTap 全站尚无同款的冷门高共鸣微题材（蓝海空缺）；② 平台已有 2D/文字/像素版验证玩家爱玩、但尚无 3D 立体版（或反过来）的跨维度降维/升维题材！',
+      '3. 每个提案必须提供 `searchKeywords`（1~2 个最精准的 2~5 字核心查重词，去掉花哨副标题，方便程序直接去 TapTap 全站搜索查重，例如 ["古籍修复", "修书模拟器"]、["夜班殡仪", "守夜人"]）。',
+      '4. 绝不照搬大厂重度 MMO/抽卡，每个提案必须写清具体每秒操作的核心循环、首版砍范围建议和避坑风险。',
+      '严格只输出合法 JSON 对象，不要输出任何额外说明文字。',
+      'JSON 格式：',
+      '{',
+      '  "ideas": [',
+      '    {',
+      '      "title": "吸引人的暂定中文游戏名（4~12字）",',
+      '      "tagline": "一句让人想点进来的商店宣传钩子（12~26字）",',
+      '      "genreTags": ["标签1", "标签2", "标签3"],',
+      '      "searchKeywords": ["核心查重词1(2~5字)", "核心查重词2(可选)"],',
+      '      "dimension": "2d 或 3d",',
+      '      "perspective": "3d选 fpv-3d/tps-3d/iso-3d；2d选 2d-cozy/2d-casual/2d-card/2d-action",',
+      '      "orientation": "landscape 或 portrait",',
+      '      "coreLoop": "30~75字，写清玩家扮演谁、反复做什么核心操作、获得什么即刻反馈与局内外成长",',
+      '      "marketHook": "25~60字，说明借了当下哪股风或填补了什么 2D→3D/蓝海空缺",',
+      '      "twist": "25~60字，相对现有爆款的 1~2 个差异化微创新记忆点",',
+      '      "outOfScope": "20~55字，首版明确砍掉哪些大坑，确保 1 个人能顺利做完",',
+      '      "riskNote": "15~45字，最需要注意的手感/留存/美术风险"',
+      '    }',
+      '  ]',
+      '}',
+    ].join('\n');
 
   const refLines = refs.map((r, i) => {
     const parts = [
@@ -634,7 +1178,11 @@ export async function brainstormRadarIdeas(
     return parts.join(' | ');
   });
 
-  const userPrompt = [
+  const userExcludeList = Array.isArray(req.excludeTopics)
+    ? req.excludeTopics.map((s) => String(s || '').trim()).filter(Boolean)
+    : [];
+
+  const baseUserPrompt = [
     `【开发者创作约束】`,
     `- 维度路线：${dimRule}`,
     `- 屏幕方向：${orientRule}`,
@@ -642,20 +1190,26 @@ export async function brainstormRadarIdeas(
     req.userIdeaHint?.trim() ? `- 开发者个人灵感/偏好：${req.userIdeaHint.trim()}` : '',
     focusTags.length > 0 ? `- 关注赛道标签：${focusTags.join('、')}` : '',
     '',
-    refLines.length > 0 ? `【选中的热榜对标参考游戏】\n${refLines.join('\n')}` : '',
+    refLines.length > 0 ? `【选中的热榜对标参考游戏（学习其爽点结构，不要直接换皮照抄）】\n${refLines.join('\n')}` : '',
+    existingMakerTitles.length > 0
+      ? `\n【TapTap 制造当前在榜已有游戏（严禁重复出相同题材）】\n${existingMakerTitles.map((t) => `《${t}》`).join('、')}`
+      : '',
+    userExcludeList.length > 0
+      ? `\n【开发者明确要求排除的撞车/老题材】\n${userExcludeList.join('、')}`
+      : '',
     req.trendSummary ? `\n【当前 TapTap 热度榜大盘趋势摘要】\n${req.trendSummary}` : '',
-    '',
-    '请直接输出 3~4 个风格各异、落地性强的新游戏题材提案 JSON。',
   ]
     .filter(Boolean)
     .join('\n');
 
+  onProgress?.({ stage: 'generating', message: 'AI 正在结合热榜风向构思 4 个新游戏题材...' });
+
   const aiRes = await runJsonChatCompletion({
     config,
-    systemPrompt,
-    userPrompt,
+    systemPrompt: buildSystemPrompt('4'),
+    userPrompt: `${baseUserPrompt}\n\n请直接输出 4 个各具特色、避开撞车、落地性强的新游戏题材提案 JSON。`,
     effortOverride: req.reasoningEffort,
-    temperature: 0.75,
+    temperature: 0.8,
     missingConfigHint:
       '尚未配置内置 AI 接口。你可以先使用左侧「复制题材策划提示词」粘贴给外部 AI，或前往「系统设置 → 内置 AI 创作与诊断引擎」配置 API Key / 本地 Ollama。',
   });
@@ -664,52 +1218,158 @@ export async function brainstormRadarIdeas(
     return { ok: false, error: aiRes.error || 'AI 构思新题材失败' };
   }
 
-  const rawIdeas = Array.isArray(aiRes.parsed?.ideas) ? aiRes.parsed.ideas : [];
-  const nowIso = new Date().toISOString();
-  const ideas: RadarThemeIdea[] = rawIdeas
-    .filter((x: any) => x && typeof x.title === 'string' && x.title.trim())
-    .slice(0, 5)
-    .map((x: any, idx: number) => {
-      const dim = sanitizeDimension(x.dimension, req.dimensionPref);
-      const persp = sanitizePerspective(x.perspective, dim);
-      const orient = sanitizeOrientation(x.orientation, req.orientationPref);
-      const genreTags = Array.isArray(x.genreTags)
-        ? x.genreTags.map((t: any) => String(t || '').trim()).filter(Boolean).slice(0, 5)
-        : [];
-      return {
-        id: `idea-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-        createdAt: nowIso,
-        title: String(x.title).trim(),
-        tagline: String(x.tagline || '').trim(),
-        genreTags,
-        dimension: dim,
-        perspective: persp,
-        orientation: orient,
-        coreLoop: String(x.coreLoop || '').trim(),
-        marketHook: String(x.marketHook || '').trim(),
-        twist: String(x.twist || '').trim(),
-        outOfScope: String(x.outOfScope || '').trim(),
-        riskNote: String(x.riskNote || '').trim(),
-        inspiredBy: refs,
-        saved: true,
-        model: aiRes.model,
-      };
-    });
-
-  if (ideas.length === 0) {
+  let candidates = parseIdeasFromAiResponse(
+    Array.isArray(aiRes.parsed?.ideas) ? aiRes.parsed.ideas : [],
+    req,
+    refs,
+    aiRes.model,
+    4
+  );
+  if (candidates.length === 0) {
     return { ok: false, error: 'AI 未返回有效的新题材提案，请调整参考条件后重试' };
   }
 
-  // Persist generated ideas into radar-cache.json automatically so users never lose inspiration
-  const file = loadRadarFile(store);
-  file.savedIdeas = [...ideas, ...file.savedIdeas].slice(0, MAX_SAVED_IDEAS);
-  saveRadarFile(store, file);
+  const excludedIdeas: RadarThemeIdea[] = [];
+  let regeneratedCount = 0;
+
+  if (autoCheck) {
+    for (let i = 0; i < candidates.length; i++) {
+      const idea = candidates[i];
+      onProgress?.({
+        stage: 'checking',
+        current: i + 1,
+        total: candidates.length,
+        message: `正在 TapTap 全站查重 (${i + 1}/${candidates.length})：《${idea.title}》...`,
+      });
+      if (i > 0) await sleep(200);
+      const kws =
+        idea.searchKeywords && idea.searchKeywords.length > 0
+          ? idea.searchKeywords
+          : extractFallbackKeywords(idea.title, idea.genreTags);
+      idea.saturation = await runSaturationCheckInternal(file, kws, idea.dimension);
+    }
+
+    // Stage 2: Automatically exclude red-ocean collisions and ask AI to replace them with verified fresh topics!
+    if (autoExclude) {
+      const passed: RadarThemeIdea[] = [];
+      const redOnes: RadarThemeIdea[] = [];
+      for (const idea of candidates) {
+        if (idea.saturation?.verdict === 'red_ocean') {
+          redOnes.push(idea);
+        } else {
+          passed.push(idea);
+        }
+      }
+
+      if (redOnes.length > 0) {
+        excludedIdeas.push(...redOnes);
+        const needCount = Math.min(3, redOnes.length);
+        onProgress?.({
+          stage: 'regenerating',
+          message: `已拦截 ${redOnes.length} 个 TapTap 撞车红海题材，正在让 AI 避开竞品补构思 ${needCount} 个蓝海/跨维新点子...`,
+        });
+
+        const collisionReport = redOnes
+          .map((r) => {
+            const comps = (r.saturation?.competitors || [])
+              .slice(0, 3)
+              .map(
+                (c) =>
+                  `《${c.title}》(${c.detectedDimension === 'unknown' ? '未标维度' : c.detectedDimension.toUpperCase()}${
+                    c.isMaker ? '/TapTap制造' : ''
+                  }/热${c.hits})`
+              )
+              .join('、');
+            return `- 淘汰《${r.title}》（查重词：${(r.searchKeywords || []).join('/')}）→ 平台已有同款：${comps}`;
+          })
+          .join('\n');
+
+        const keptTitles = passed.map((p) => `《${p.title}》`).join('、');
+        const retryPrompt = [
+          baseUserPrompt,
+          '',
+          `【刚刚被 TapTap 全站查重淘汰的撞车红海题材（严禁再出同类或换皮！）】`,
+          collisionReport,
+          keptTitles ? `\n【已保留提案（请不要与之重复）】：${keptTitles}` : '',
+          '',
+          `请重新构思 ${needCount} 个截然不同的新题材：优先挑选 TapTap 全站尚无同款的冷门高趣味场景，或“平台只有 2D 平面版、明显缺 3D 立体版”（或相反）的跨维空白机会，并输出 JSON。`,
+        ]
+          .filter(Boolean)
+          .join('\n');
+
+        const retryRes = await runJsonChatCompletion({
+          config,
+          systemPrompt: buildSystemPrompt(String(needCount)),
+          userPrompt: retryPrompt,
+          effortOverride: req.reasoningEffort,
+          temperature: 0.85,
+        });
+
+        if (retryRes.ok && retryRes.parsed) {
+          const replacements = parseIdeasFromAiResponse(
+            Array.isArray(retryRes.parsed?.ideas) ? retryRes.parsed.ideas : [],
+            req,
+            refs,
+            retryRes.model || aiRes.model,
+            needCount
+          );
+          for (let j = 0; j < replacements.length; j++) {
+            const rep = replacements[j];
+            onProgress?.({
+              stage: 'checking',
+              current: j + 1,
+              total: replacements.length,
+              message: `正在复查补构思的新题材 (${j + 1}/${replacements.length})：《${rep.title}》...`,
+            });
+            await sleep(200);
+            const kws =
+              rep.searchKeywords && rep.searchKeywords.length > 0
+                ? rep.searchKeywords
+                : extractFallbackKeywords(rep.title, rep.genreTags);
+            rep.saturation = await runSaturationCheckInternal(file, kws, rep.dimension);
+            if (rep.saturation.verdict === 'red_ocean') {
+              excludedIdeas.push(rep);
+            } else {
+              passed.push(rep);
+              regeneratedCount++;
+            }
+          }
+        }
+
+        // If every single candidate was red_ocean, still return the top replacements/originals rather than empty error
+        candidates = passed.length > 0 ? passed : candidates;
+      }
+    }
+
+    // Sort results: Blue Ocean -> Dimension Gap (2D->3D!) -> Moderate -> Red Ocean
+    const verdictRank: Record<SaturationVerdict, number> = {
+      blue_ocean: 0,
+      dimension_gap: 1,
+      moderate: 2,
+      unchecked: 3,
+      red_ocean: 4,
+    };
+    candidates.sort(
+      (a, b) =>
+        verdictRank[a.saturation?.verdict || 'unchecked'] -
+        verdictRank[b.saturation?.verdict || 'unchecked']
+    );
+  }
+
+  // Persist final recommended ideas cleanly into radar-cache.json
+  const latestFile = loadRadarFile(store);
+  latestFile.savedIdeas = [...candidates, ...latestFile.savedIdeas].slice(0, MAX_SAVED_IDEAS);
+  saveRadarFile(store, latestFile);
+
+  onProgress?.({ stage: 'done', message: '题材构思与全站查重完成' });
 
   return {
     ok: true,
-    ideas,
+    ideas: candidates,
+    excludedIdeas: excludedIdeas.length > 0 ? excludedIdeas : undefined,
     model: aiRes.model,
-    durationMs: aiRes.durationMs,
+    durationMs: Date.now() - startedAt,
+    regeneratedCount,
   };
 }
 

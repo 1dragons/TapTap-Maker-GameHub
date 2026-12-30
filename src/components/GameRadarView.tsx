@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
+  Ban,
   Bookmark,
   Bot,
   Calendar,
@@ -18,9 +19,12 @@ import {
   Lightbulb,
   Loader2,
   Plus,
+  Radar,
   RefreshCw,
   Rocket,
   Search,
+  ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Star,
   Trash2,
@@ -44,6 +48,8 @@ import {
   fmtClock,
   fmtMonthDayTime,
   fmtRadarHeat,
+  getCompetitorDimMeta,
+  getSaturationMeta,
   mergeRadarBoards,
   radarGameToRef,
 } from '../radarAnalytics';
@@ -51,12 +57,16 @@ import {
   AiReasoningEffort,
   AppSettings,
   RadarBoardKey,
+  RadarBrainstormProgress,
   RadarCacheData,
   RadarCalendarItem,
+  RadarCompetitorItem,
   RadarFetchProgress,
   RadarGameItem,
   RadarPeriodId,
+  RadarSaturationCheck,
   RadarThemeIdea,
+  SopGameDimension,
   SopInspirationRef,
   SopProjectBoard,
 } from '../types';
@@ -199,11 +209,27 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
     settings.ai?.reasoningEffort || 'low'
   );
   const [userHint, setUserHint] = useState('');
+  const [autoCheckTapTap, setAutoCheckTapTap] = useState(true);
+  const [autoExcludeSaturated, setAutoExcludeSaturated] = useState(true);
+  const [excludeTopics, setExcludeTopics] = useState<string[]>([]);
   const [brainstorming, setBrainstorming] = useState(false);
+  const [brainstormProgress, setBrainstormProgress] = useState<RadarBrainstormProgress | null>(null);
   const [brainstormError, setBrainstormError] = useState<string | null>(null);
   const [latestIdeas, setLatestIdeas] = useState<RadarThemeIdea[]>([]);
+  const [excludedIdeas, setExcludedIdeas] = useState<RadarThemeIdea[]>([]);
+  const [showExcludedDrawer, setShowExcludedDrawer] = useState(false);
+  const [expandedIdeaCompIds, setExpandedIdeaCompIds] = useState<Record<string, boolean>>({});
+  const [checkingIdeaId, setCheckingIdeaId] = useState<string | null>(null);
   const [showPromptPreview, setShowPromptPreview] = useState(false);
   const [copiedPrompt, setCopiedPrompt] = useState(false);
+
+  // Instant TapTap Full-Site Topic Saturation Checker
+  const [quickCheckOpen, setQuickCheckOpen] = useState(false);
+  const [quickCheckInput, setQuickCheckInput] = useState('');
+  const [quickCheckDim, setQuickCheckDim] = useState<SopGameDimension>('3d');
+  const [quickChecking, setQuickChecking] = useState(false);
+  const [quickCheckResult, setQuickCheckResult] = useState<RadarSaturationCheck | null>(null);
+  const [quickCheckError, setQuickCheckError] = useState<string | null>(null);
 
   const showToast = (text: string, tone: 'ok' | 'warn' = 'ok') => {
     setToast({ text, tone });
@@ -244,6 +270,9 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
     const unsub = window.gameHub.onRadarProgress((p) => {
       if (mounted) setProgress(p);
     });
+    const unsubBrainstorm = window.gameHub.onRadarBrainstormProgress((p) => {
+      if (mounted) setBrainstormProgress(p);
+    });
     window.gameHub.getCachedRadar().then((cached) => {
       if (!mounted) return;
       setCache(cached);
@@ -260,6 +289,7 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
     return () => {
       mounted = false;
       unsub();
+      unsubBrainstorm();
     };
   }, []);
 
@@ -439,8 +469,23 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
       scopePref,
       userIdeaHint: userHint.trim() || undefined,
       reasoningEffort: effortPref,
+      autoCheckTapTap,
+      autoExcludeSaturated: autoCheckTapTap && autoExcludeSaturated,
+      excludeTopics: excludeTopics.length > 0 ? excludeTopics : undefined,
     }),
-    [basket, focusTags, cache, dimPref, orientPref, scopePref, userHint, effortPref]
+    [
+      basket,
+      focusTags,
+      cache,
+      dimPref,
+      orientPref,
+      scopePref,
+      userHint,
+      effortPref,
+      autoCheckTapTap,
+      autoExcludeSaturated,
+      excludeTopics,
+    ]
   );
 
   const externalPromptText = useMemo(
@@ -462,19 +507,37 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
     setTimeout(() => setCopiedPrompt(false), 1800);
   };
 
-  const handleRunAiBrainstorm = async () => {
+  const handleRunAiBrainstorm = async (overrideExcludeTopics?: string[]) => {
     if (brainstorming) return;
     setBrainstorming(true);
     setBrainstormError(null);
+    setBrainstormProgress({
+      stage: 'generating',
+      message: 'AI 正在结合热榜风向构思新题材...',
+    });
     try {
-      const res = await window.gameHub.brainstormRadarIdeas(brainstormRequestPayload);
+      const payload = overrideExcludeTopics
+        ? {
+            ...brainstormRequestPayload,
+            excludeTopics: overrideExcludeTopics.length > 0 ? overrideExcludeTopics : undefined,
+          }
+        : brainstormRequestPayload;
+      const res = await window.gameHub.brainstormRadarIdeas(payload);
       if (res.ok && res.ideas && res.ideas.length > 0) {
         setLatestIdeas(res.ideas);
+        setExcludedIdeas(res.excludedIdeas || []);
+        setShowExcludedDrawer(false);
         const updatedCache = await window.gameHub.getCachedRadar();
         setCache(updatedCache);
+        const blockedNum = res.excludedIdeas?.length || 0;
+        const regenNum = res.regeneratedCount || 0;
+        const extraHint =
+          blockedNum > 0
+            ? `，已自动拦截 ${blockedNum} 个撞车红海${regenNum > 0 ? `并补构思 ${regenNum} 个蓝海/跨维新题` : ''}`
+            : '';
         showToast(
-          `AI 已为你构思 ${res.ideas.length} 个新游戏题材${
-            res.durationMs ? `（耗时 ${(res.durationMs / 1000).toFixed(1)}s）` : ''
+          `AI 已为你构思 ${res.ideas.length} 个新游戏题材${extraHint}${
+            res.durationMs ? `（${(res.durationMs / 1000).toFixed(1)}s）` : ''
           }`
         );
       } else {
@@ -482,6 +545,122 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
       }
     } finally {
       setBrainstorming(false);
+      setBrainstormProgress(null);
+    }
+  };
+
+  const extractIdeaKeywords = (idea: RadarThemeIdea): string[] => {
+    if (idea.searchKeywords && idea.searchKeywords.length > 0) {
+      return idea.searchKeywords.slice(0, 2);
+    }
+    // For legacy saved ideas without AI-generated searchKeywords, extract the cleanest core subject
+    const rawParts = idea.title
+      .replace(/[《》「」【】]/g, ' ')
+      .split(/[：:·\-—！!？?\s]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2 && s.length <= 10);
+    // Prefer the most descriptive 3~6 char phrase over short exclamations like "手别抖"
+    const primary =
+      rawParts.find((p) => p.length >= 4 && !/^[a-z0-9]/i.test(p)) ||
+      rawParts.find((p) => p.length >= 3) ||
+      rawParts[0] ||
+      idea.title.slice(0, 6);
+    const cleaned = primary
+      .replace(/(拆迁队|大作战|大冒险|总动员|模拟器|小游戏|阿姨|师傅|老板|人生)$/g, '')
+      .trim();
+    const out: string[] = [];
+    if (cleaned.length >= 2) out.push(cleaned.slice(0, 5));
+    if (primary.length >= 2 && !out.includes(primary) && out.length < 2) {
+      out.push(primary.slice(0, 5));
+    }
+    return out.length > 0 ? out.slice(0, 2) : [idea.title.slice(0, 4)];
+  };
+
+  const openQuickCheckWithIdea = (idea: RadarThemeIdea) => {
+    const kws = extractIdeaKeywords(idea);
+    setQuickCheckInput(kws.join(', '));
+    setQuickCheckDim(idea.dimension);
+    setQuickCheckOpen(true);
+    setWorkshopOpen(true);
+    setQuickCheckResult(null);
+    setQuickCheckError(null);
+    showToast(`已将《${idea.title}》的查重词带入查重雷达，可微调关键词后复核`);
+  };
+
+  const handleRecheckIdea = async (idea: RadarThemeIdea) => {
+    if (checkingIdeaId) return;
+    setCheckingIdeaId(idea.id);
+    try {
+      const keywords = extractIdeaKeywords(idea);
+      const res = await window.gameHub.checkRadarTopicSaturation({
+        keywords,
+        targetDimension: idea.dimension,
+        ideaId: idea.id,
+      });
+      if (res.ok && res.check) {
+        const sat = res.check;
+        setLatestIdeas((prev) => prev.map((it) => (it.id === idea.id ? { ...it, saturation: sat } : it)));
+        setCache((prev) => ({
+          ...prev,
+          savedIdeas: prev.savedIdeas.map((it) => (it.id === idea.id ? { ...it, saturation: sat } : it)),
+        }));
+        if (sat.competitors.length > 0) {
+          setExpandedIdeaCompIds((prev) => ({ ...prev, [idea.id]: true }));
+        }
+        const meta = getSaturationMeta(sat.verdict, idea.dimension);
+        showToast(
+          `《${idea.title}》查重结果：${meta.shortLabel}（查出 ${sat.totalMatched} 款相近游戏）`,
+          sat.verdict === 'red_ocean' ? 'warn' : 'ok'
+        );
+      } else {
+        showToast(res.error || 'TapTap 全站查重失败，请稍后重试', 'warn');
+      }
+    } finally {
+      setCheckingIdeaId(null);
+    }
+  };
+
+  const handleExcludeIdeaAndRegenerate = async (idea: RadarThemeIdea) => {
+    const label = `${idea.title}${
+      idea.searchKeywords && idea.searchKeywords.length > 0 ? `(${idea.searchKeywords[0]})` : ''
+    }`;
+    const nextExcludes = Array.from(new Set([...excludeTopics, label])).slice(-12);
+    setExcludeTopics(nextExcludes);
+    setWorkshopOpen(true);
+    if (aiConfigured && !brainstorming) {
+      showToast(`已将《${idea.title}》加入排除清单，正在为你重新构思蓝海新题...`);
+      await handleRunAiBrainstorm(nextExcludes);
+    } else {
+      showToast(`已将《${idea.title}》加入排除清单，已自动同步到免 Key 提示词与下次 AI 构思`);
+    }
+  };
+
+  const handleRunQuickTopicCheck = async () => {
+    const raw = quickCheckInput.trim();
+    if (!raw || quickChecking) return;
+    const keywords = raw
+      .split(/[,，、/|；;\s]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2)
+      .slice(0, 2);
+    if (keywords.length === 0) {
+      setQuickCheckError('请至少输入 2 个字的题材关键词（如：食堂打饭、地铁安检、古籍修复）');
+      return;
+    }
+    setQuickChecking(true);
+    setQuickCheckError(null);
+    try {
+      const res = await window.gameHub.checkRadarTopicSaturation({
+        keywords,
+        targetDimension: quickCheckDim,
+      });
+      if (res.ok && res.check) {
+        setQuickCheckResult(res.check);
+      } else {
+        setQuickCheckError(res.error || 'TapTap 全站查重失败');
+      }
+    } finally {
+      setQuickChecking(false);
     }
   };
 
@@ -540,14 +719,95 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
     { id: 'ideas', label: '我的题材库', badge: cache.savedIdeas.length || undefined },
   ];
 
+  const renderCompetitorList = (competitors: RadarCompetitorItem[], compact = false) => {
+    if (!competitors || competitors.length === 0) return null;
+    return (
+      <div className="space-y-1.5">
+        {competitors.map((c) => {
+          const dimMeta = getCompetitorDimMeta(c.detectedDimension);
+          return (
+            <div
+              key={c.id}
+              className={`rounded-lg border flex items-center gap-2.5 ${compact ? 'px-2 py-1.5' : 'px-2.5 py-2'}`}
+              style={{
+                backgroundColor: 'var(--bg-surface-strong)',
+                borderColor: 'var(--border-subtle)',
+              }}
+            >
+              <GameIcon src={c.icon} size={compact ? 28 : 34} alt={c.title} />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-xs font-semibold truncate max-w-[180px]">{c.title}</span>
+                  <span
+                    className="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                    style={{ backgroundColor: dimMeta.bg, color: dimMeta.text }}
+                    title={c.dimensionEvidence || '未在标题/标签/简介中明确标注 2D 或 3D'}
+                  >
+                    {dimMeta.label}
+                  </span>
+                  {c.isMaker && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                      TapTap制造
+                    </span>
+                  )}
+                  {c.isMiniApp && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/12 text-blue-700 dark:text-blue-300">
+                      即玩
+                    </span>
+                  )}
+                </div>
+                <div className="text-[10.5px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                  热度 {fmtRadarHeat(c.hits)}
+                  {c.fans > 0 ? ` · 粉丝 ${fmtRadarHeat(c.fans)}` : ''}
+                  {c.score ? ` · 评分 ${c.score}` : ''}
+                  {c.dimensionEvidence ? ` · ${c.dimensionEvidence}` : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => window.gameHub.openExternal(c.storeUrl)}
+                title="打开 TapTap 商店页查看真实画面与维度"
+                className="h-6 px-2 rounded-md border text-[10.5px] font-medium inline-flex items-center gap-1 cursor-pointer shrink-0 hover:border-blue-400"
+                style={{
+                  backgroundColor: 'var(--bg-elevated)',
+                  borderColor: 'var(--border-subtle)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <ExternalLink className="w-3 h-3" />
+                <span>查看</span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   const renderIdeaCard = (idea: RadarThemeIdea) => {
     const is2d = idea.dimension === '2d';
     const orientLabel = idea.orientation === 'portrait' ? '竖屏 9:16' : '横屏 16:9';
+    const sat = idea.saturation;
+    const satMeta = getSaturationMeta(sat?.verdict, idea.dimension);
+    const compsOpen = Boolean(expandedIdeaCompIds[idea.id]);
+    const isCheckingThis = checkingIdeaId === idea.id;
+    const targetDimText = is2d ? '2D' : '3D';
+    const otherDimText = is2d ? '3D' : '2D';
+
     return (
       <div
         key={idea.id}
         className="glass-card rounded-2xl p-4 flex flex-col justify-between gap-3.5 border"
-        style={{ borderColor: 'var(--border-subtle)' }}
+        style={{
+          borderColor:
+            sat?.verdict === 'red_ocean'
+              ? 'rgba(239,68,68,0.4)'
+              : sat?.verdict === 'dimension_gap'
+              ? 'rgba(124,58,237,0.38)'
+              : sat?.verdict === 'blue_ocean'
+              ? 'rgba(16,185,129,0.35)'
+              : 'var(--border-subtle)',
+        }}
       >
         <div className="space-y-2.5">
           <div className="flex items-start justify-between gap-2">
@@ -579,6 +839,111 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
               <Trash2 className="w-3.5 h-3.5" />
             </button>
           </div>
+
+          {/* TapTap Full-Site Saturation & 2D/3D Gap Report Banner */}
+          {sat && sat.verdict !== 'unchecked' ? (
+            <div
+              className="rounded-xl p-2.5 border space-y-2"
+              style={{
+                backgroundColor: satMeta.bg,
+                borderColor: satMeta.border,
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 text-[11.5px] font-bold" style={{ color: satMeta.text }}>
+                  {sat.verdict === 'red_ocean' ? (
+                    <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>{satMeta.label}</span>
+                </div>
+                <div className="flex items-center gap-1.5 text-[10.5px] flex-wrap" style={{ color: 'var(--text-secondary)' }}>
+                  <span>
+                    同维{targetDimText}: <strong>{sat.sameDimCount}</strong>
+                  </span>
+                  <span>·</span>
+                  <span>
+                    异维{otherDimText}: <strong>{sat.otherDimCount}</strong>
+                  </span>
+                  {sat.unknownDimCount > 0 && (
+                    <>
+                      <span>·</span>
+                      <span>
+                        未标: <strong>{sat.unknownDimCount}</strong>
+                      </span>
+                    </>
+                  )}
+                  {sat.makerCount > 0 && (
+                    <>
+                      <span>·</span>
+                      <span>
+                        制造: <strong>{sat.makerCount}</strong>
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="text-[11.5px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                {sat.summary}
+                {sat.keywords.length > 0 && (
+                  <span className="ml-1 text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
+                    （查重词：{sat.keywords.join(' / ')}
+                    <button
+                      type="button"
+                      onClick={() => openQuickCheckWithIdea(idea)}
+                      className="ml-1 text-violet-600 dark:text-violet-400 hover:underline cursor-pointer font-medium"
+                    >
+                      换词查
+                    </button>
+                    ）
+                  </span>
+                )}
+              </div>
+
+              {sat.competitors.length > 0 && (
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedIdeaCompIds((prev) => ({ ...prev, [idea.id]: !prev[idea.id] }))
+                    }
+                    className="text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer hover:underline"
+                    style={{ color: satMeta.text }}
+                  >
+                    {compsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    <span>
+                      {compsOpen
+                        ? '收起 TapTap 竞品列表'
+                        : `展开查看 TapTap 搜出的 ${sat.competitors.length} 款相近竞品（含 2D/3D 识别）`}
+                    </span>
+                  </button>
+                  {compsOpen && renderCompetitorList(sat.competitors, true)}
+                </div>
+              )}
+            </div>
+          ) : (
+            <div
+              className="rounded-xl px-2.5 py-2 border flex items-center justify-between gap-2 text-[11px]"
+              style={{
+                backgroundColor: 'var(--bg-elevated)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-muted)',
+              }}
+            >
+              <span>尚未核查 TapTap 全站同款与 2D/3D 竞争情况</span>
+              <button
+                type="button"
+                disabled={checkingIdeaId !== null}
+                onClick={() => handleRecheckIdea(idea)}
+                className="font-semibold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                {isCheckingThis ? <Loader2 className="w-3 h-3 animate-spin" /> : <Radar className="w-3 h-3" />}
+                <span>{isCheckingThis ? '查重中...' : '1 秒全站查重'}</span>
+              </button>
+            </div>
+          )}
 
           {idea.genreTags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
@@ -666,12 +1031,43 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
           className="pt-2.5 border-t flex items-center justify-between gap-2 flex-wrap"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
-          <div className="text-[10.5px] truncate" style={{ color: 'var(--text-muted)' }}>
+          <div className="text-[10.5px] truncate max-w-[220px]" style={{ color: 'var(--text-muted)' }}>
             {idea.inspiredBy.length > 0
               ? `参考：${idea.inspiredBy.map((x) => `《${x.title}》`).join('、')}`
               : fmtMonthDayTime(idea.createdAt)}
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              disabled={checkingIdeaId !== null}
+              onClick={() => handleRecheckIdea(idea)}
+              title="立即联网检索 TapTap 全站竞品并识别 2D/3D 维度"
+              className="h-7 px-2 rounded-lg text-[11px] font-medium border inline-flex items-center gap-1 cursor-pointer hover:border-blue-400 disabled:opacity-50"
+              style={{
+                backgroundColor: 'var(--bg-surface-strong)',
+                borderColor: 'var(--border-subtle)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              {isCheckingThis ? <Loader2 className="w-3 h-3 animate-spin" /> : <Radar className="w-3 h-3" />}
+              <span>{sat && sat.verdict !== 'unchecked' ? '重查' : '查重'}</span>
+            </button>
+            {(sat?.verdict === 'red_ocean' || sat?.verdict === 'moderate') && (
+              <button
+                type="button"
+                disabled={brainstorming}
+                onClick={() => handleExcludeIdeaAndRegenerate(idea)}
+                title="把该题材加入排除清单，并换一批蓝海/跨维新点子"
+                className="h-7 px-2 rounded-lg text-[11px] font-medium border inline-flex items-center gap-1 cursor-pointer hover:border-rose-400 text-rose-600 dark:text-rose-400 disabled:opacity-50"
+                style={{
+                  backgroundColor: 'var(--bg-surface-strong)',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <Ban className="w-3 h-3" />
+                <span>避开换新题</span>
+              </button>
+            )}
             <button
               onClick={async () => {
                 await onSaveGlobalIdeaNote(
@@ -1165,6 +1561,32 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
               <span>{settings.autoRecordRadarEvery20m ? '自动记点：开' : '自动记点：关'}</span>
             </button>
 
+            {/* Quick Topic Saturation Checker Shortcut */}
+            <button
+              onClick={() => {
+                setWorkshopOpen(true);
+                setQuickCheckOpen((v) => (workshopOpen ? !v : true));
+              }}
+              title="1 秒查遍 TapTap 全站，判断某个题材是蓝海空缺、2D→3D 跨维机会还是已撞车红海"
+              className="h-8 px-2.5 rounded-xl border text-[11.5px] font-medium inline-flex items-center gap-1.5 cursor-pointer transition-all hover:border-violet-400"
+              style={
+                workshopOpen && quickCheckOpen
+                  ? {
+                      backgroundColor: 'rgba(124,58,237,0.12)',
+                      borderColor: 'rgba(124,58,237,0.45)',
+                      color: '#7C3AED',
+                    }
+                  : {
+                      backgroundColor: 'var(--bg-surface-strong)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--text-secondary)',
+                    }
+              }
+            >
+              <Radar className="w-3.5 h-3.5" />
+              <span>查重雷达</span>
+            </button>
+
             {/* Open Ideation Workshop Button */}
             <button
               onClick={() => setWorkshopOpen((v) => !v)}
@@ -1559,7 +1981,7 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
 
             <button
               disabled={brainstorming}
-              onClick={aiConfigured ? handleRunAiBrainstorm : onOpenSettings}
+              onClick={aiConfigured ? () => handleRunAiBrainstorm() : onOpenSettings}
               className="h-9 px-4 rounded-xl text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer hover:opacity-92 disabled:opacity-60"
               style={{ backgroundColor: aiConfigured ? '#2563EB' : '#64748B' }}
             >
@@ -1570,13 +1992,267 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
               )}
               <span>
                 {brainstorming
-                  ? 'AI 构思中...'
+                  ? brainstormProgress?.stage === 'checking'
+                    ? `TapTap 全站查重中 (${brainstormProgress.current || 1}/${brainstormProgress.total || 4})...`
+                    : brainstormProgress?.stage === 'regenerating'
+                    ? '拦截撞车，补构思蓝海新题...'
+                    : 'AI 构思中...'
                   : aiConfigured
                   ? 'AI 一键构思 3~4 个新题材'
                   : '去配置 AI Key（或点左侧免 Key 复制）'}
               </span>
             </button>
           </div>
+
+          {/* Anti-Collision Controls + Excluded Topics + Quick Topic Saturation Checker Toggle */}
+          <div
+            className="p-3 rounded-xl border space-y-2.5"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-3 flex-wrap text-xs">
+              <div className="flex items-center gap-4 flex-wrap">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoCheckTapTap}
+                    onChange={(e) => setAutoCheckTapTap(e.target.checked)}
+                    className="rounded accent-blue-600 cursor-pointer"
+                  />
+                  <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                    TapTap 全站实时查重（辨别 2D / 3D 竞品）
+                  </span>
+                </label>
+
+                <label
+                  className={`inline-flex items-center gap-1.5 select-none ${
+                    autoCheckTapTap ? 'cursor-pointer' : 'opacity-45 cursor-not-allowed'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    disabled={!autoCheckTapTap}
+                    checked={autoCheckTapTap && autoExcludeSaturated}
+                    onChange={(e) => setAutoExcludeSaturated(e.target.checked)}
+                    className="rounded accent-violet-600 cursor-pointer"
+                  />
+                  <span className="font-medium" style={{ color: 'var(--text-secondary)' }}>
+                    同维红海撞车自动拦截并补生成蓝海 / 跨维点子
+                  </span>
+                </label>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setQuickCheckOpen((v) => !v)}
+                className="text-[11.5px] font-semibold inline-flex items-center gap-1 cursor-pointer text-violet-600 dark:text-violet-400 hover:underline"
+              >
+                <Radar className="w-3.5 h-3.5" />
+                <span>{quickCheckOpen ? '收起「一句话题材查重雷达」' : '自检我的脑洞：一句话查重 TapTap'}</span>
+                {quickCheckOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
+            </div>
+
+            {excludeTopics.length > 0 && (
+              <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                  已排除题材：
+                </span>
+                {excludeTopics.map((topic) => (
+                  <span
+                    key={topic}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                  >
+                    <span>{topic}</span>
+                    <button
+                      type="button"
+                      onClick={() => setExcludeTopics((prev) => prev.filter((x) => x !== topic))}
+                      className="cursor-pointer hover:opacity-75"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </span>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setExcludeTopics([])}
+                  className="text-[11px] hover:underline cursor-pointer ml-1"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  清空排除
+                </button>
+              </div>
+            )}
+
+            {/* Instant Standalone TapTap Topic Saturation Checker */}
+            {quickCheckOpen && (
+              <div
+                className="pt-2.5 border-t space-y-2.5"
+                style={{ borderColor: 'var(--border-subtle)' }}
+              >
+                <div className="flex items-center gap-2 flex-wrap">
+                  <div className="relative flex-1 min-w-[220px]">
+                    <Radar
+                      className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-violet-500 pointer-events-none"
+                    />
+                    <input
+                      type="text"
+                      value={quickCheckInput}
+                      onChange={(e) => setQuickCheckInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleRunQuickTopicCheck();
+                      }}
+                      placeholder="输入你想做的题材关键词，1 秒查遍 TapTap 全站（例：食堂打饭、地铁安检、古籍修复、修手表）"
+                      className="w-full h-8 pl-8 pr-3 rounded-lg text-xs border outline-none"
+                      style={{
+                        backgroundColor: 'var(--bg-surface-strong)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-primary)',
+                      }}
+                    />
+                  </div>
+
+                  <div
+                    className="inline-flex p-0.5 rounded-lg border text-xs shrink-0"
+                    style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+                  >
+                    {(
+                      [
+                        { id: '3d', label: '我要做 3D' },
+                        { id: '2d', label: '我要做 2D' },
+                      ] as const
+                    ).map((d) => (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => setQuickCheckDim(d.id)}
+                        className="h-7 px-2.5 rounded-md font-medium cursor-pointer"
+                        style={{
+                          backgroundColor: quickCheckDim === d.id ? '#7C3AED' : 'transparent',
+                          color: quickCheckDim === d.id ? '#FFFFFF' : 'var(--text-secondary)',
+                        }}
+                      >
+                        {d.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={quickChecking || !quickCheckInput.trim()}
+                    onClick={handleRunQuickTopicCheck}
+                    className="h-8 px-3.5 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer hover:opacity-92 disabled:opacity-50"
+                    style={{ backgroundColor: '#7C3AED' }}
+                  >
+                    {quickChecking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                    <span>{quickChecking ? '正在全站查重...' : '立即查重 TapTap'}</span>
+                  </button>
+                </div>
+
+                {quickCheckError && (
+                  <div className="text-xs text-rose-600 dark:text-rose-400">{quickCheckError}</div>
+                )}
+
+                {quickCheckResult && (() => {
+                  const qMeta = getSaturationMeta(quickCheckResult.verdict, quickCheckResult.targetDimension);
+                  const tDim = quickCheckResult.targetDimension === '3d' ? '3D' : '2D';
+                  const oDim = quickCheckResult.targetDimension === '3d' ? '2D' : '3D';
+                  return (
+                    <div
+                      className="rounded-xl p-3 border space-y-2.5"
+                      style={{
+                        backgroundColor: qMeta.bg,
+                        borderColor: qMeta.border,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5 text-xs font-bold" style={{ color: qMeta.text }}>
+                          {quickCheckResult.verdict === 'red_ocean' ? (
+                            <ShieldAlert className="w-4 h-4" />
+                          ) : (
+                            <ShieldCheck className="w-4 h-4" />
+                          )}
+                          <span>{qMeta.label}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] flex-wrap" style={{ color: 'var(--text-secondary)' }}>
+                          <span>查重词：{quickCheckResult.keywords.join(' / ')}</span>
+                          <span>· 同维{tDim}: <strong>{quickCheckResult.sameDimCount}</strong></span>
+                          <span>· 异维{oDim}: <strong>{quickCheckResult.otherDimCount}</strong></span>
+                          {quickCheckResult.unknownDimCount > 0 && (
+                            <span>· 未标: <strong>{quickCheckResult.unknownDimCount}</strong></span>
+                          )}
+                          <span>· TapTap制造: <strong>{quickCheckResult.makerCount}</strong></span>
+                        </div>
+                      </div>
+
+                      <div className="text-xs leading-relaxed" style={{ color: 'var(--text-primary)' }}>
+                        {quickCheckResult.summary}
+                      </div>
+
+                      {quickCheckResult.competitors.length > 0 &&
+                        renderCompetitorList(quickCheckResult.competitors, false)}
+
+                      <div className="flex items-center gap-2 flex-wrap pt-1">
+                        {quickCheckResult.verdict === 'red_ocean' ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const kwLabel = quickCheckResult.keywords.join(' / ');
+                              setExcludeTopics((prev) => Array.from(new Set([...prev, kwLabel])).slice(-12));
+                              showToast(`已将「${kwLabel}」加入 AI 排除清单`);
+                            }}
+                            className="h-7 px-2.5 rounded-lg text-[11px] font-semibold border inline-flex items-center gap-1 cursor-pointer text-rose-600 dark:text-rose-400"
+                            style={{
+                              backgroundColor: 'var(--bg-surface-strong)',
+                              borderColor: 'var(--border-subtle)',
+                            }}
+                          >
+                            <Ban className="w-3 h-3" />
+                            <span>加入排除清单，让 AI 避开</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const kwLabel = quickCheckResult.keywords.join(' ');
+                              setDimPref(quickCheckResult.targetDimension);
+                              setUserHint(
+                                quickCheckResult.verdict === 'dimension_gap'
+                                  ? `围绕「${kwLabel}」做${quickCheckResult.targetDimension === '3d' ? '3D立体升维' : '2D轻量跨维'}玩法`
+                                  : `围绕蓝海题材「${kwLabel}」构思好玩的核心玩法`
+                              );
+                              showToast(`已带入「${kwLabel}」并锁定 ${tDim} 维度，点右侧按钮立即让 AI 深化`);
+                            }}
+                            className="h-7 px-2.5 rounded-lg text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer"
+                            style={{ backgroundColor: '#2563EB' }}
+                          >
+                            <Wand2 className="w-3 h-3" />
+                            <span>带入此题材让 AI 深化构思</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+          </div>
+
+          {brainstorming && brainstormProgress && (
+            <div
+              className="px-3.5 py-2.5 rounded-xl border text-xs flex items-center gap-2.5"
+              style={{
+                backgroundColor: 'var(--pill-info-bg)',
+                borderColor: 'var(--pill-info-border)',
+                color: 'var(--pill-info-text)',
+              }}
+            >
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              <span className="font-medium">{brainstormProgress.message}</span>
+            </div>
+          )}
 
           {showPromptPreview && (
             <pre
@@ -1612,11 +2288,61 @@ export const GameRadarView: React.FC<GameRadarViewProps> = ({
             </div>
           )}
 
+          {excludedIdeas.length > 0 && (
+            <div
+              className="rounded-xl p-3 border space-y-2"
+              style={{
+                backgroundColor: 'rgba(239,68,68,0.06)',
+                borderColor: 'rgba(239,68,68,0.28)',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2 text-xs font-semibold text-rose-600 dark:text-rose-400">
+                  <ShieldAlert className="w-4 h-4 shrink-0" />
+                  <span>
+                    已为你自动拦截 {excludedIdeas.length} 个 TapTap 同维撞车红海题材（未放进最终推荐）
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowExcludedDrawer((v) => !v)}
+                  className="text-[11.5px] font-medium inline-flex items-center gap-1 cursor-pointer text-rose-600 dark:text-rose-400 hover:underline"
+                >
+                  <span>{showExcludedDrawer ? '收起被拦截详情' : '查看被拦截的撞车题材与竞品'}</span>
+                  {showExcludedDrawer ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+              {showExcludedDrawer && (
+                <div className="space-y-2 pt-1">
+                  {excludedIdeas.map((ex) => (
+                    <div
+                      key={ex.id}
+                      className="p-2.5 rounded-xl border space-y-1.5 text-xs"
+                      style={{
+                        backgroundColor: 'var(--bg-surface-strong)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-bold line-through opacity-75">《{ex.title}》</span>
+                        <span className="text-[11px] text-rose-600 dark:text-rose-400">
+                          {ex.saturation?.summary || '平台已有多个同维度竞品'}
+                        </span>
+                      </div>
+                      {ex.saturation?.competitors && ex.saturation.competitors.length > 0 &&
+                        renderCompetitorList(ex.saturation.competitors.slice(0, 4), true)}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {latestIdeas.length > 0 && (
             <div className="space-y-2.5 pt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-                  刚刚为你生成的新游戏题材提案（已自动存入「我的题材库」）：
+                  刚刚为你生成的新游戏题材提案（已按蓝海 / 跨维机会优先排序，自动存入「我的题材库」）：
                 </span>
               </div>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
