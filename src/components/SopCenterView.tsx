@@ -38,7 +38,12 @@ interface SopCenterViewProps {
   projects: ProjectCardData[];
   theme: 'light' | 'dark';
   initialProjectId?: string | null;
+  initialDraftId?: string | null;
+  initialStep?: number | null;
+  initialTab?: PlaybookTabId | null;
+  navigationNonce?: number;
   onSelectProject: (id: string) => void;
+  onOpenRadar: () => void;
   onRefreshProjects: () => Promise<void>;
 }
 
@@ -377,22 +382,41 @@ export const SopCenterView: React.FC<SopCenterViewProps> = ({
   projects,
   theme,
   initialProjectId,
+  initialDraftId,
+  initialStep,
+  initialTab,
+  navigationNonce,
   onSelectProject,
+  onOpenRadar,
   onRefreshProjects,
 }) => {
-  const [activeTab, setActiveTab] = useState<PlaybookTabId>('home');
+  const [activeTab, setActiveTab] = useState<PlaybookTabId>(initialTab || 'home');
   const [workbenchProjectId, setWorkbenchProjectId] = useState<string | null>(initialProjectId || null);
+  const [workbenchDraftId, setWorkbenchDraftId] = useState<string | null>(initialDraftId || null);
+  const [workbenchStep, setWorkbenchStep] = useState<number | null>(initialStep || null);
   const [library, setLibrary] = useState<SopLibraryData | null>(null);
   const [selectedDoc, setSelectedDoc] = useState<SopDocItem | null>(null);
   const [docContent, setDocContent] = useState('');
   const [docLoading, setDocLoading] = useState(false);
 
   useEffect(() => {
-    if (initialProjectId) {
-      setWorkbenchProjectId(initialProjectId);
-      setActiveTab('home');
+    if (initialTab) {
+      setActiveTab(initialTab);
     }
-  }, [initialProjectId]);
+    if (initialDraftId) {
+      setWorkbenchDraftId(initialDraftId);
+      setWorkbenchProjectId(null);
+      setActiveTab('home');
+    } else if (initialProjectId) {
+      setWorkbenchProjectId(initialProjectId);
+      setWorkbenchDraftId(null);
+      setActiveTab('home');
+    } else {
+      setWorkbenchDraftId(null);
+      setWorkbenchProjectId(null);
+    }
+    setWorkbenchStep(initialStep || null);
+  }, [initialProjectId, initialDraftId, initialStep, initialTab, navigationNonce]);
 
   // Collapsible 6-stage quick reference under workbench
   const [showStageMap, setShowStageMap] = useState(false);
@@ -695,7 +719,7 @@ export const SopCenterView: React.FC<SopCenterViewProps> = ({
   );
 
   const navTabs: { id: PlaybookTabId; label: string }[] = [
-    { id: 'home', label: '从零做游戏' },
+    { id: 'home', label: '7 步做游戏向导' },
     { id: 'library', label: 'UI 与字体' },
     { id: 'samples', label: '视觉样板' },
     { id: 'manual', label: '手册' },
@@ -857,6 +881,10 @@ export const SopCenterView: React.FC<SopCenterViewProps> = ({
             library={library}
             theme={theme}
             initialProjectId={workbenchProjectId}
+            initialDraftId={workbenchDraftId}
+            initialStep={workbenchStep}
+            navigationNonce={navigationNonce}
+            onOpenRadar={onOpenRadar}
             onSelectProjectDetail={onSelectProject}
             onRefreshProjects={onRefreshProjects}
             onOpenDoc={openDocById}

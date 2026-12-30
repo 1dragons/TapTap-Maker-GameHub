@@ -1,9 +1,9 @@
 {
   "name": "gamehub-desktop",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "license": "MIT",
   "author": "GameHub Contributors",
-  "description": "GameHub 游戏总控台 - 开源苹果毛玻璃本地游戏项目管理、Git 演进树与小游戏开发 SOP 桌面端",
+  "description": "GameHub 独立游戏创作与管理工作台 - 开源苹果毛玻璃游戏风向标、7 步做游戏向导、Git 演进树与 TapTap Maker SOP 桌面端",
   "main": "dist-electron/main.js",
   "scripts": {
     "dev": "vite",

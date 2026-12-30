@@ -22,6 +22,40 @@ const LATEST_WEB_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
 const LATEST_RELEASE_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO}/releases`;
 
+// Trusted cache owned strictly by the main process so applyAppUpdate never executes unverified renderer URLs
+let lastTrustedCheck: UpdateCheckResult | null = null;
+
+function isTrustedReleaseUrl(rawUrl: string): boolean {
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase();
+    if (host === 'github.com') {
+      return u.pathname.toLowerCase().startsWith(`/${GITHUB_REPO.toLowerCase()}/releases/`);
+    }
+    return (
+      host === 'objects.githubusercontent.com' ||
+      host === 'release-assets.githubusercontent.com'
+    );
+  } catch {
+    return false;
+  }
+}
+
+function sanitizeAssetFileName(rawName: string | undefined, fallback: string): string {
+  const base = path.basename(String(rawName || '').trim()).replace(/[^a-zA-Z0-9._-]/g, '_');
+  if (!base || base === '.' || base === '..') return fallback;
+  if (!/\.(exe|zip)$/i.test(base)) return fallback;
+  return base;
+}
+
+function cacheAndReturn(result: UpdateCheckResult): UpdateCheckResult {
+  if (result.ok) {
+    lastTrustedCheck = result;
+  }
+  return result;
+}
+
 function parseSemver(raw: string): [number, number, number] {
   const cleaned = String(raw || '')
     .trim()
@@ -116,7 +150,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
       const m = (await res.json()) as any;
       const latestVersion = String(m?.version || m?.tag || '').replace(/^v/i, '').trim();
       if (latestVersion) {
-        return {
+        return cacheAndReturn({
           ok: true,
           currentVersion,
           latestVersion,
@@ -126,12 +160,18 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
           releaseNotes: String(m?.releaseNotes || '').trim(),
           publishedAt: typeof m?.publishedAt === 'string' ? m.publishedAt : undefined,
           releaseUrl:
-            typeof m?.releaseUrl === 'string' && m.releaseUrl.trim()
+            typeof m?.releaseUrl === 'string' && isTrustedReleaseUrl(m.releaseUrl.trim())
               ? m.releaseUrl.trim()
               : `${RELEASES_PAGE_URL}/tag/v${latestVersion}`,
-          installerAsset: m?.installerAsset || undefined,
-          portableAsset: m?.portableAsset || undefined,
-        };
+          installerAsset:
+            m?.installerAsset && isTrustedReleaseUrl(m.installerAsset.downloadUrl)
+              ? m.installerAsset
+              : undefined,
+          portableAsset:
+            m?.portableAsset && isTrustedReleaseUrl(m.portableAsset.downloadUrl)
+              ? m.portableAsset
+              : undefined,
+        });
       }
     }
   } catch {
@@ -156,7 +196,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
       const latestVersion = tag.replace(/^v/i, '').trim();
       if (latestVersion) {
         const fallbacks = buildFallbackAssetsForTag(tag || `v${latestVersion}`);
-        return {
+        return cacheAndReturn({
           ok: true,
           currentVersion,
           latestVersion,
@@ -167,7 +207,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
           releaseUrl: `${RELEASES_PAGE_URL}/tag/${tag || `v${latestVersion}`}`,
           installerAsset: fallbacks.installerAsset,
           portableAsset: fallbacks.portableAsset,
-        };
+        });
       }
     }
   } catch {
@@ -209,7 +249,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
     const installerRaw = assets.find((a: any) => /setup\.exe$/i.test(String(a?.name || '')));
     const portableRaw = assets.find((a: any) => /portable\.zip$/i.test(String(a?.name || '')));
 
-    return {
+    return cacheAndReturn({
       ok: true,
       currentVersion,
       latestVersion,
@@ -219,12 +259,12 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
       releaseNotes: String(json?.body || '').trim(),
       publishedAt: typeof json?.published_at === 'string' ? json.published_at : undefined,
       releaseUrl:
-        typeof json?.html_url === 'string' && json.html_url.trim()
+        typeof json?.html_url === 'string' && isTrustedReleaseUrl(json.html_url.trim())
           ? json.html_url.trim()
           : RELEASES_PAGE_URL,
       installerAsset: parseAsset(installerRaw),
       portableAsset: parseAsset(portableRaw),
-    };
+    });
   } catch (err: any) {
     return {
       ok: false,
@@ -381,15 +421,17 @@ export async function applyAppUpdate(
     };
   }
 
+  // Always prefer main-process verified check result over renderer-supplied IPC payload
+  const trustedInfo = lastTrustedCheck && lastTrustedCheck.ok ? lastTrustedCheck : info;
   const asset =
     mode === 'installer'
-      ? info.installerAsset || info.portableAsset
-      : info.portableAsset || info.installerAsset;
+      ? trustedInfo.installerAsset || trustedInfo.portableAsset
+      : trustedInfo.portableAsset || trustedInfo.installerAsset;
 
-  if (!asset || !asset.downloadUrl) {
+  if (!asset || !asset.downloadUrl || !isTrustedReleaseUrl(asset.downloadUrl)) {
     return {
       ok: false,
-      error: '当前发行版本未找到对应的 Windows 更新包，请点击「前往 Releases 页面」手动下载。',
+      error: '未验证到来自官方 GitHub Releases 的安全更新包地址，请点击「前往 Releases 页面」手动下载。',
     };
   }
 
@@ -407,7 +449,11 @@ export async function applyAppUpdate(
     // Step 2: Download asset with live progress
     const updateWorkDir = path.join(os.tmpdir(), 'gamehub-updater');
     fs.mkdirSync(updateWorkDir, { recursive: true });
-    const targetFile = path.join(updateWorkDir, asset.name || `GameHub-update.${useInstallerFlow ? 'exe' : 'zip'}`);
+    const safeFileName = sanitizeAssetFileName(
+      asset.name,
+      `GameHub-update.${useInstallerFlow ? 'exe' : 'zip'}`
+    );
+    const targetFile = path.join(updateWorkDir, safeFileName);
 
     await downloadFileWithProgress(asset.downloadUrl, targetFile, asset.size, (downloaded, total) => {
       const pct = total > 0 ? Math.min(82, Math.max(5, Math.round((downloaded / total) * 80) + 2)) : 40;

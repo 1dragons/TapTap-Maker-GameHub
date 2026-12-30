@@ -29,6 +29,7 @@ import {
   AiProviderConfig,
   AiReasoningEffort,
   AppSettings,
+  DefaultLandingPageId,
   GlassBackdropId,
   GlassIntensityId,
   HubPersistedState,
@@ -475,15 +476,58 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </div>
 
-        {/* Default Home View */}
+        {/* Default Landing Page & Library View */}
+        <div
+          className="pt-3 border-t flex items-center justify-between gap-4 flex-wrap"
+          style={{ borderColor: 'var(--border-subtle)' }}
+        >
+          <div>
+            <div className="text-xs font-semibold">软件默认启动首屏</div>
+            <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              新版本默认进入「创作起航」手把手带做，也可按习惯切回游戏风向标或全部项目
+            </div>
+          </div>
+          <div
+            className="flex items-center p-1 rounded-xl border"
+            style={{
+              backgroundColor: 'var(--bg-elevated)',
+              borderColor: 'var(--border-subtle)',
+            }}
+          >
+            {(
+              [
+                { id: 'creation', label: '创作起航' },
+                { id: 'radar', label: '游戏风向标' },
+                { id: 'all', label: '全部项目' },
+              ] as { id: DefaultLandingPageId; label: string }[]
+            ).map((opt) => {
+              const active = (settings.defaultLandingPage || 'creation') === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => onUpdateSettings({ defaultLandingPage: opt.id })}
+                  className="h-7 px-3 rounded-lg text-xs font-medium cursor-pointer"
+                  style={{
+                    backgroundColor: active ? 'var(--bg-surface-strong)' : 'transparent',
+                    color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                  }}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Default Library View */}
         <div
           className="pt-3 border-t flex items-center justify-between gap-4"
           style={{ borderColor: 'var(--border-subtle)' }}
         >
           <div>
-            <div className="text-xs font-semibold">首页默认展示视图</div>
+            <div className="text-xs font-semibold">游戏库默认展示方式</div>
             <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              启动软件时默认使用画廊卡片或精简表格
+              浏览「全部项目」时默认使用画廊卡片或精简表格
             </div>
           </div>
           <div
@@ -805,6 +849,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onChange={(v) => onUpdateSettings({ gitHideSyncByDefault: v })}
             />
           </div>
+
+          {/* Radar Auto 20m Snapshot */}
+          <div
+            className="pt-3 border-t flex items-center justify-between gap-3"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            <div>
+              <div className="text-xs font-semibold">风向标每 20 分钟自动记录热度快照</div>
+              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                开启后软件运行期间自动积累 7 天走势曲线（自带限流与 WAF 熔断保护）
+              </div>
+            </div>
+            <AppleSwitch
+              checked={Boolean(settings.autoRecordRadarEvery20m)}
+              onChange={(v) => onUpdateSettings({ autoRecordRadarEvery20m: v })}
+            />
+          </div>
         </section>
       </div>
 
@@ -817,10 +878,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
             <div>
               <h2 className="text-[14px] font-semibold">
-                AI 玩家反馈总结接口（可选 · 自带 Key / 本地 Ollama）
+                内置 AI 创作与诊断引擎（可选 · 自带 Key / 本地 Ollama）
               </h2>
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                不配置也能免费拉取评价、本地自动分类并「一键复制给 AI」；配置后可在项目页点击「AI 一键总结问题」
+                一处配置全软件通用：支持「游戏风向标 AI 构思新题材」与「玩家评价 AI 一键总结」（不配置也可免费复制提示词给外部 AI）
               </p>
             </div>
           </div>

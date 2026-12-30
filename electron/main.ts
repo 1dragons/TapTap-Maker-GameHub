@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron';
-import { spawn } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
@@ -30,6 +30,14 @@ import {
   testAiConnection,
 } from './taptapFeedback';
 import {
+  RadarAutoRecorder,
+  brainstormRadarIdeas,
+  deleteRadarIdea,
+  fetchTapTapRadar,
+  getCachedRadarData,
+  saveRadarIdea,
+} from './taptapRadar';
+import {
   syncAllProjectsTapTapStats,
   syncSingleProjectTapTapStats,
 } from './taptapStats';
@@ -42,6 +50,8 @@ import {
   BuildLogEntry,
   ProjectUserMeta,
   QuickNoteItem,
+  RadarBrainstormRequest,
+  RadarThemeIdea,
   SopSkillInstallOptions,
   StageTodoItem,
   UpdateCheckResult,
@@ -54,7 +64,6 @@ protocol.registerSchemesAsPrivileged([
       standard: true,
       secure: true,
       supportFetchAPI: true,
-      bypassCSP: true,
     },
   },
   {
@@ -63,13 +72,140 @@ protocol.registerSchemesAsPrivileged([
       standard: true,
       secure: true,
       supportFetchAPI: true,
-      bypassCSP: true,
     },
   },
 ]);
 
+function hasUnsafePathChars(p: string): boolean {
+  return !p || /[\0\r\n]/.test(p);
+}
+
+function isPathInsideDir(targetPath: string, baseDir: string): boolean {
+  if (!targetPath || !baseDir) return false;
+  const normTarget = path.resolve(targetPath).toLowerCase();
+  const normBase = path.resolve(baseDir).toLowerCase();
+  return normTarget === normBase || normTarget.startsWith(normBase + path.sep);
+}
+
+function isAllowedMediaFile(filePath: string): boolean {
+  if (hasUnsafePathChars(filePath)) return false;
+  const resolved = path.resolve(filePath);
+  const state = store.getState();
+
+  // 1. Inside any configured workspace root
+  for (const root of state.roots || []) {
+    if (isPathInsideDir(resolved, root)) return true;
+  }
+
+  // 2. Explicitly selected custom cover of any known project
+  for (const meta of Object.values(state.projects || {})) {
+    if (meta?.customCover && path.resolve(meta.customCover).toLowerCase() === resolved.toLowerCase()) {
+      return true;
+    }
+  }
+
+  // 3. Inside SOP root or local data directory
+  const { rootPath: sopRoot } = resolveSopRoot(store);
+  if (isPathInsideDir(resolved, sopRoot)) return true;
+  if (isPathInsideDir(resolved, path.dirname(store.getDataFilePath()))) return true;
+
+  return false;
+}
+
+const SAFE_OPENABLE_FILE_EXTS = new Set([
+  '.html',
+  '.htm',
+  '.md',
+  '.txt',
+  '.json',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.svg',
+  '.pdf',
+  '.csv',
+  '.lua',
+]);
+
+function isSafeOpenablePath(targetPath: string): string | null {
+  if (hasUnsafePathChars(targetPath)) return null;
+  const resolved = path.resolve(targetPath);
+  if (!fs.existsSync(resolved)) return null;
+  let stat: fs.Stats;
+  try {
+    stat = fs.statSync(resolved);
+  } catch {
+    return null;
+  }
+  if (stat.isDirectory()) return resolved;
+  if (stat.isFile()) {
+    const ext = path.extname(resolved).toLowerCase();
+    if (SAFE_OPENABLE_FILE_EXTS.has(ext)) return resolved;
+  }
+  return null;
+}
+
+function resolveEditorExecutable(cmdName: 'cursor' | 'code' | 'trae'): string | null {
+  try {
+    const out = execFileSync('where.exe', [cmdName], {
+      encoding: 'utf-8',
+      timeout: 3000,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    const lines = out
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter((s) => s && fs.existsSync(s));
+    if (lines.length === 0) return null;
+    // Prefer direct .exe over .cmd wrapper so we never need cmd.exe shell parsing
+    const directExe = lines.find((l) => l.toLowerCase().endsWith('.exe'));
+    if (directExe) return directExe;
+    // For VS Code / Cursor / Trae bin/*.cmd wrappers, check sibling parent GUI .exe
+    const first = lines[0];
+    const parentDir = path.resolve(path.dirname(first), '..');
+    const exeNameMap: Record<typeof cmdName, string[]> = {
+      cursor: ['Cursor.exe'],
+      code: ['Code.exe'],
+      trae: ['Trae.exe'],
+    };
+    for (const candidate of exeNameMap[cmdName]) {
+      const full = path.join(parentDir, candidate);
+      if (fs.existsSync(full)) return full;
+    }
+    return first;
+  } catch {
+    return null;
+  }
+}
+
+function launchEditorSafe(exePath: string, targetDir: string): boolean {
+  if (exePath.toLowerCase().endsWith('.exe')) {
+    spawn(exePath, [targetDir], {
+      detached: true,
+      stdio: 'ignore',
+      windowsHide: true,
+    }).unref();
+    return true;
+  }
+  // For .cmd wrappers: pass target path strictly via environment variable so cmd.exe never interprets metacharacters
+  spawn('cmd.exe', ['/d', '/c', '"%GAMEHUB_EDITOR_BIN%" "%GAMEHUB_TARGET_DIR%"'], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true,
+    env: {
+      ...process.env,
+      GAMEHUB_EDITOR_BIN: exePath,
+      GAMEHUB_TARGET_DIR: targetDir,
+    },
+  }).unref();
+  return true;
+}
+
 let mainWindow: BrowserWindow | null = null;
 let store: HubStore;
+let radarRecorder: RadarAutoRecorder | null = null;
 
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
@@ -119,7 +255,25 @@ function createWindow(): void {
     mainWindow?.webContents.send('win:maximized-changed', false);
   });
 
+  // Security: prevent unexpected external navigation or popups inside the Electron window
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      shell.openExternal(url).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
+
   const devUrl = process.env.VITE_DEV_SERVER_URL;
+  const allowedOrigin = devUrl ? new URL(devUrl).origin : null;
+  mainWindow.webContents.on('will-navigate', (event, targetUrl) => {
+    if (allowedOrigin && targetUrl.startsWith(allowedOrigin)) return;
+    if (targetUrl.startsWith('file://')) return;
+    event.preventDefault();
+    if (/^https?:\/\//i.test(targetUrl)) {
+      shell.openExternal(targetUrl).catch(() => {});
+    }
+  });
+
   if (devUrl) {
     mainWindow.loadURL(devUrl);
   } else {
@@ -137,20 +291,22 @@ app.on('second-instance', () => {
 
 app.whenReady().then(() => {
   store = new HubStore();
+  radarRecorder = new RadarAutoRecorder(store);
+  radarRecorder.syncEnabled(Boolean(store.getState().settings.autoRecordRadarEvery20m));
 
-  // Serve local game cover/icon images safely
+  // Serve local game cover/icon images safely (strictly scoped to configured roots/covers/SOP)
   protocol.handle('gamehub-media', (request) => {
     try {
       const url = new URL(request.url);
       const filePath = url.searchParams.get('path');
-      if (!filePath || !fs.existsSync(filePath)) {
-        return new Response('Not Found', { status: 404 });
+      if (!filePath || !isAllowedMediaFile(filePath) || !fs.existsSync(filePath)) {
+        return new Response('Forbidden', { status: 403 });
       }
       const ext = path.extname(filePath).toLowerCase();
       if (!['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg', '.ico'].includes(ext)) {
         return new Response('Forbidden', { status: 403 });
       }
-      return net.fetch(pathToFileURL(filePath).toString());
+      return net.fetch(pathToFileURL(path.resolve(filePath)).toString());
     } catch {
       return new Response('Bad Request', { status: 400 });
     }
@@ -210,6 +366,17 @@ app.whenReady().then(() => {
     getProjectTelemetry(projectPath)
   );
   ipcMain.handle('hub:getStudioPulse', () => getStudioPulse(store));
+  ipcMain.handle('hub:getCachedRadar', () => getCachedRadarData(store));
+  ipcMain.handle('hub:fetchRadar', (_e, options?: { force?: boolean }) =>
+    fetchTapTapRadar(store, options || {}, (progress) => {
+      mainWindow?.webContents.send('radar:fetch-progress', progress);
+    })
+  );
+  ipcMain.handle('hub:brainstormRadarIdeas', (_e, req: RadarBrainstormRequest) =>
+    brainstormRadarIdeas(store, req)
+  );
+  ipcMain.handle('hub:saveRadarIdea', (_e, idea: RadarThemeIdea) => saveRadarIdea(store, idea));
+  ipcMain.handle('hub:deleteRadarIdea', (_e, ideaId: string) => deleteRadarIdea(store, ideaId));
   ipcMain.handle('hub:getCachedTapTapFeedback', (_e, projectPath: string) =>
     store.getTapTapFeedback(projectPath)
   );
@@ -329,9 +496,13 @@ app.whenReady().then(() => {
 
   ipcMain.handle('hub:getState', () => store.getState());
   ipcMain.handle('hub:setTheme', (_e, theme: 'dark' | 'light') => store.setTheme(theme));
-  ipcMain.handle('hub:updateSettings', (_e, patch: Partial<AppSettings>) =>
-    store.updateSettings(patch)
-  );
+  ipcMain.handle('hub:updateSettings', (_e, patch: Partial<AppSettings>) => {
+    const updated = store.updateSettings(patch);
+    if (patch.autoRecordRadarEvery20m !== undefined) {
+      radarRecorder?.syncEnabled(Boolean(updated.settings.autoRecordRadarEvery20m));
+    }
+    return updated;
+  });
   ipcMain.handle('hub:getLoginStartup', () => {
     try {
       return app.getLoginItemSettings().openAtLogin;
@@ -426,46 +597,72 @@ app.whenReady().then(() => {
   });
 
   ipcMain.handle('hub:openFolder', async (_e, targetPath: string) => {
-    if (targetPath && fs.existsSync(targetPath)) {
-      await shell.openPath(targetPath);
+    const safePath = isSafeOpenablePath(targetPath);
+    if (safePath) {
+      await shell.openPath(safePath);
     }
   });
 
   ipcMain.handle('hub:openTerminal', (_e, targetPath: string) => {
-    if (!targetPath || !fs.existsSync(targetPath)) return;
-    // Open Windows PowerShell in the project folder cleanly
-    spawn('cmd.exe', ['/c', 'start', 'powershell.exe', '-NoExit', '-Command', `Set-Location -LiteralPath '${targetPath.replace(/'/g, "''")}'`], {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true,
-    }).unref();
+    if (hasUnsafePathChars(targetPath)) return;
+    const resolved = path.resolve(targetPath);
+    try {
+      if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) return;
+    } catch {
+      return;
+    }
+    // Pass target directory exclusively via environment variable to eliminate shell injection
+    spawn(
+      'cmd.exe',
+      ['/d', '/c', 'start', '""', 'powershell.exe', '-NoExit', '-Command', 'Set-Location -LiteralPath $env:GAMEHUB_TERM_CWD'],
+      {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+        env: { ...process.env, GAMEHUB_TERM_CWD: resolved },
+      }
+    ).unref();
   });
 
   ipcMain.handle('hub:openEditor', (_e, targetPath: string) => {
-    if (!targetPath || !fs.existsSync(targetPath)) return false;
-    const pref = store.getState().settings.preferredEditor || 'auto';
-    let cmd = '';
-    if (pref === 'cursor') {
-      cmd = `start "" cursor "${targetPath}"`;
-    } else if (pref === 'code') {
-      cmd = `start "" code "${targetPath}"`;
-    } else if (pref === 'trae') {
-      cmd = `start "" trae "${targetPath}"`;
-    } else {
-      cmd = `where cursor >nul 2>nul && (start "" cursor "${targetPath}") || (where code >nul 2>nul && (start "" code "${targetPath}") || (where trae >nul 2>nul && (start "" trae "${targetPath}") || explorer "${targetPath}"))`;
+    if (hasUnsafePathChars(targetPath)) return false;
+    const resolved = path.resolve(targetPath);
+    try {
+      if (!fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) return false;
+    } catch {
+      return false;
     }
-    spawn('cmd.exe', ['/c', cmd], {
-      detached: true,
-      stdio: 'ignore',
-      windowsHide: true,
-    }).unref();
+    const pref = store.getState().settings.preferredEditor || 'auto';
+    const order: ('cursor' | 'code' | 'trae')[] =
+      pref === 'cursor'
+        ? ['cursor']
+        : pref === 'code'
+        ? ['code']
+        : pref === 'trae'
+        ? ['trae']
+        : ['cursor', 'code', 'trae'];
+
+    for (const editor of order) {
+      const exe = resolveEditorExecutable(editor);
+      if (exe) {
+        return launchEditorSafe(exe, resolved);
+      }
+    }
+    shell.openPath(resolved).catch(() => {});
     return true;
   });
 
   ipcMain.handle('hub:openExternal', async (_e, url: string) => {
-    if (!url || !/^https?:\/\//i.test(url.trim())) return false;
-    await shell.openExternal(url.trim());
-    return true;
+    if (!url || typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+      await shell.openExternal(parsed.toString());
+      return true;
+    } catch {
+      return false;
+    }
   });
 
   // Window controls
@@ -485,6 +682,11 @@ app.whenReady().then(() => {
   createWindow();
 });
 
+app.on('before-quit', () => {
+  radarRecorder?.stop();
+});
+
 app.on('window-all-closed', () => {
+  radarRecorder?.stop();
   app.quit();
 });

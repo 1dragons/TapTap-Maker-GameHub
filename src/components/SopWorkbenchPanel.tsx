@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowUpRight,
+  BookOpen,
   Bot,
   Box,
   Check,
@@ -9,20 +10,25 @@ import {
   ChevronLeft,
   ChevronRight,
   Code2,
+  Compass,
   Copy,
   FileBarChart2,
   FolderOpen,
   FolderPlus,
   Gamepad2,
+  GitBranch,
   Layers,
+  Lightbulb,
   Loader2,
   Maximize2,
   Plus,
   Save,
   ShieldCheck,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
+import { fmtRadarHeat } from '../radarAnalytics';
 import {
   ProjectCardData,
   SopDraftSummary,
@@ -38,6 +44,10 @@ interface SopWorkbenchPanelProps {
   library: SopLibraryData | null;
   theme: 'light' | 'dark';
   initialProjectId?: string | null;
+  initialDraftId?: string | null;
+  initialStep?: number | null;
+  navigationNonce?: number;
+  onOpenRadar: () => void;
   onSelectProjectDetail: (id: string) => void;
   onRefreshProjects: () => Promise<void>;
   onOpenDoc: (relId: string) => void;
@@ -56,6 +66,9 @@ interface StepSpec {
   short: string;
   title: string;
   subtitle: string;
+  why: string;
+  output: string;
+  pitfalls: string[];
   gateKey?: 'gameplay' | 'verticalSlice' | 'releaseCandidate';
   docRel: string;
   checks: StepCheckItem[];
@@ -63,13 +76,39 @@ interface StepSpec {
 
 function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
   const is2d = dimension === '2d';
+  const step1Common: StepSpec = {
+    step: 1,
+    short: '找题材定方向',
+    title: '找题材与差异化立项构思',
+    subtitle: '先看 TapTap 热度榜与聚光灯创意，找一个玩家本身爱看、体量可控、且有 1 个鲜明微创新的切入点。',
+    why: '90% 的独立游戏不是输在代码，而是选了一个“没人想点开”或“大厂卷死”的重度题材。借势热榜再做微创新，冷启动成功率最高。',
+    output: '暂定游戏名 + 1~3 款热榜对标参考 + 1 句差异化微创新卖点 + 2D/3D 与横竖屏路线。',
+    pitfalls: [
+      '别一上来就立项开放世界/重度 MMO，个人首版请锁定 2~4 周能做出完整 1 局的轻量题材。',
+      '不要原样照搬热榜头部游戏，至少换 1 个强记忆点题材外衣或加 1 个爽快核心机制。',
+    ],
+    docRel: 'docs/流程/总流程.md',
+    checks: [
+      { id: 's0_market', label: '已查看 TapTap 游戏风向标，挑出 1~3 款对标游戏或明确赛道趋势' },
+      { id: 's0_twist', label: '说得清“3 秒吸引玩家点进来”的差异化微创新卖点' },
+      { id: 's0_scope_fit', label: '确认体量适合个人/小团队在 2~4 周跑出可玩首版，不盲目贪大' },
+    ],
+  };
+
   if (is2d) {
     return [
+      step1Common,
       {
-        step: 1,
-        short: '定位与 2D 原型',
-        title: '立项定位与 2D 色块原型',
+        step: 2,
+        short: '循环与 2D 原型',
+        title: '核心循环与 2D 色块原型',
         subtitle: '用 1 句话定清核心循环，选好 2D 品类与逻辑安全区，先用纯色块原型跑通点击、拖拽或合成手感。',
+        why: '先用零成本的色块把玩法跑顺，避免画了半个月精绘才发现玩起来无聊要返工。',
+        output: '可玩的纯色块 2D 原型 + 1 句话核心循环 + 首版砍范围（不做清单）。',
+        pitfalls: [
+          '千万别在原型阶段纠结图标好不好看，纯色矩形能玩爽才是真好玩。',
+          '手机触控按钮热区不能小于 48dp，否则真机上手指点不中极易劝退。',
+        ],
         docRel: 'docs/规范/2D平面与美术交互.md',
         checks: [
           { id: 's1_loop', label: '写清 1 句话核心循环与本版本明确不做的边界' },
@@ -79,10 +118,16 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
         ],
       },
       {
-        step: 2,
+        step: 3,
         short: '玩法确认',
-        title: '玩法方向确认',
+        title: '玩法方向确认（门禁①）',
         subtitle: '色块原型不好玩绝不提前精绘；由你亲自试玩拍板后再进入 2D 美术与 UI 定调。',
+        why: '这是最省时间的一道闸门：如果自己都玩不下去 2 分钟，立刻微调规则远比后面推倒重来便宜 10 倍。',
+        output: '试玩观察笔记 + 明确拍板「通过玩法门禁」。',
+        pitfalls: [
+          '不要靠“等我画好看点就好玩了”来安慰自己，手感拖沓必须在色块阶段解决。',
+          '首分钟不要塞满弹窗新手教程，尽量让玩家点 2 下就明白怎么玩。',
+        ],
         gateKey: 'gameplay',
         docRel: 'docs/规范/玩法与变现.md',
         checks: [
@@ -92,10 +137,16 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
         ],
       },
       {
-        step: 3,
+        step: 4,
         short: '2D 视觉与样板',
         title: '2D 视觉范式、字体与首局样板',
-        subtitle: '4 选 1 锁定 2D UI 范式、开源字体与九宫格色板，做出 1 段含真实画风与音效的完整首局。',
+        subtitle: '挑选 1 套 2D UI 范式、免费商用字体与九宫格色板，做出 1 段含真实画风与音效的完整首局。',
+        why: '先定 1 张主画面风格锚点和全局色板字体 Token，后续所有弹窗、按钮和 AI 生成图才不会画风割裂。',
+        output: '冻结的 ui_theme_2d.lua + 1 张风格锚点图 + 1 段真实画风与音效的首局样板。',
+        pitfalls: [
+          '切忌使用系统未授权商用字体，直接选下方内置的 8 款开源免费商用字体。',
+          '右上角一定要给 TapTap 小游戏平台胶囊留白，防止金币栏或设置按钮被遮挡。',
+        ],
         docRel: 'docs/规范/2D平面与美术交互.md',
         checks: [
           { id: 's3_anchor', label: '产出 1 张 2D 风格锚点主画面（锁定笔触粗细、光源与色板）' },
@@ -105,10 +156,16 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
         ],
       },
       {
-        step: 4,
+        step: 5,
         short: '样板冻结',
-        title: '样板确认并冻结规范',
+        title: '样板确认并冻结规范（门禁②）',
         subtitle: '验收 2D 画风、字体可读性、60FPS 与操作反馈；冻结后常规弹窗一律复用九宫格与组件。',
+        why: '把画风和组件库彻底定死后，后面开发新系统就能直接按规范拼装，提速 3 倍且界面像成熟商业游戏。',
+        output: '多比例安全区验收通过 + 冻结的视觉与音效规范。',
+        pitfalls: [
+          '不要每做一个新弹窗就换一套新配色或新圆角，所有 B 类常规弹窗一律复用 Token。',
+          '背景与前景精灵要拉开明暗对比，确保小屏手机上一眼看清可操作物体。',
+        ],
         gateKey: 'verticalSlice',
         docRel: 'docs/规范/字体与声音.md',
         checks: [
@@ -118,10 +175,16 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
         ],
       },
       {
-        step: 5,
+        step: 6,
         short: '闭环与 2D 防线',
         title: '分批闭环开发与 2D 工程防线',
         subtitle: '按体验闭环小步交付，前置落实 2D 渲染、输入防穿透、老档迁移与 OPT 广告 8 条硬防线。',
+        why: 'TapTap 上大量差评并非玩法不好，而是切后台瞬移、看广告静音/没发奖、更新后玩家丢档。把防线前置能省掉 80% 线上救火。',
+        output: '完整可通关的主内容 + 8 条工程防线全勾清 + 干净的 Git 演进记录。',
+        pitfalls: [
+          '激励广告回调必须严格判断 result.success == true 才发奖，且返回后立刻重建音频上下文。',
+          '改存档结构一定要升 saveVersion 并写渐进迁移函数，绝不能让老玩家更新后清零。',
+        ],
         docRel: 'docs/规范/UrhoX工程防线.md',
         checks: [
           { id: 's5_dt', label: '主循环、补间动画与倒计时强制 dt 上限钳制（math.min(dt, 0.05)）' },
@@ -135,10 +198,16 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
         ],
       },
       {
-        step: 6,
-        short: 'QA 与发版',
-        title: '全量 QA、授权发版与双驱迭代',
-        subtitle: '跑通全量 QA 自动修清、备齐运营文案与双头图、确认版本号三对齐后再独立授权上传。',
+        step: 7,
+        short: 'QA 发版与复盘',
+        title: '全量 QA、授权发版与上线复盘（门禁③）',
+        subtitle: '跑通全量 QA 自动修清、备齐运营文案与双头图、确认版本号三对齐后授权上传，上线后看评价雷达持续迭代。',
+        why: '上架不是终点，发版前跑一遍 QA 体检能兜底低级失误，上线后结合 TapTap 玩家评价雷达做 1~3 个精准更新最涨口碑。',
+        output: 'QA 0 阻断 HTML 报告 + 限长运营文案与双头图 + 已构建上传的版本 + 上线口碑监控。',
+        pitfalls: [
+          '千万记得关闭测试作弊开关（无限金币/跳过关卡），并确保 QA HTML 报告放在项目目录外，不打进包体。',
+          '上传前检查脚本版本、Maker 配置版本与 Git 提交版本三处完全一致。',
+        ],
         gateKey: 'releaseCandidate',
         docRel: 'docs/规范/QA发布与双驱迭代.md',
         checks: [
@@ -152,11 +221,18 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
   }
 
   return [
+    step1Common,
     {
-      step: 1,
-      short: '定位与 3D 白模',
-      title: '立项定位与 3D 白模原型',
+      step: 2,
+      short: '循环与 3D 白模',
+      title: '核心循环与 3D 白模原型',
       subtitle: '写清 1 句话核心循环，先定眼高与室内动线，用白模跑通走位、镜头与交互触发。',
+      why: '3D 游戏最容易踩空间比例失调和晕 3D 的坑，用纯白模方块 1 天内把尺度和交互跑顺再做精模最稳妥。',
+      output: '平面动线图 + 可走动交互的 3D 白模原型 + 一句话核心循环与不做清单。',
+      pitfalls: [
+        '室内过道千万不要窄于 2.2m、门框不要小于 1.4m，否则摇杆一碰就卡墙非常难受。',
+        '不要在白模期就花大精力去生成/精修 3D 模型，先把操作手感和核心反馈跑通。',
+      ],
       docRel: 'docs/规范/3D场景与美术.md',
       checks: [
         { id: 's1_loop', label: '写清 1 句话核心循环与本版本明确不做的边界' },
@@ -166,10 +242,16 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
       ],
     },
     {
-      step: 2,
+      step: 3,
       short: '玩法确认',
-      title: '玩法方向确认',
+      title: '玩法方向确认（门禁①）',
       subtitle: '白模手感没跑顺前不堆精模；由你亲自试玩拍板后再进入视觉定调。',
+      why: '确保核心 3D 动作本身就有爽快正反馈，确认方向值不值得投入正式美术与 3D 资产。',
+      output: '白模试玩记录 + 明确拍板「通过玩法门禁」。',
+      pitfalls: [
+        '如果视角旋转太飘或交互射线不好对准，必须立刻在这一步调顺灵敏度和拾取范围。',
+        '首分钟不要让玩家在空荡荡的场景里不知道往哪走，加清晰视觉引导或高亮目标。',
+      ],
       gateKey: 'gameplay',
       docRel: 'docs/规范/玩法与变现.md',
       checks: [
@@ -179,10 +261,16 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
       ],
     },
     {
-      step: 3,
+      step: 4,
       short: '3D 视觉与样板',
       title: '3D 视觉基线、字体与首局样板',
-      subtitle: '4 选 1 锁定第一人称 3D UI 范式、开源字体与色板，做出 1 段完整首局样板。',
+      subtitle: '挑选 1 套 3D UI 视觉范式、免费商用字体与色板，做出 1 段完整首局样板。',
+      why: '3D 画面背景复杂，必须在早期就定好深浅 HUD 叠字对比度、光影色调与全局 Token，防止后期 UI 糊成一团。',
+      output: '冻结的 ui_theme.lua + 1 张 3D 风格锚点主场景图 + 1 段真实画风首局样板。',
+      pitfalls: [
+        '3D 场景叠字一定要加半透底板或文字描边阴影，避免抬头看天空时白色字完全消失。',
+        '右上角给 TapTap 平台胶囊留出安全区，避免 HUD 图标叠在胶囊下方点不到。',
+      ],
       docRel: 'docs/规范/3D界面与交互.md',
       checks: [
         { id: 's3_anchor', label: '产出 1 张 3D 风格锚点主场景图（锁定光向、色调与材质）' },
@@ -192,10 +280,16 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
       ],
     },
     {
-      step: 4,
+      step: 5,
       short: '样板冻结',
-      title: '样板确认并冻结规范',
+      title: '样板确认并冻结规范（门禁②）',
       subtitle: '验收画面、3D 叠字清晰度、60FPS 与声音手感；冻结后常规弹窗直接复用组件。',
+      why: '冻结主画面灯光、材质与 UI 规范后，再批量补充道具和系统就能保持高度一致的品质感。',
+      output: '多比例与 60FPS 核验通过 + 冻结的 ui_theme.lua 视觉基线。',
+      pitfalls: [
+        '手持道具靠近墙面时容易穿模，提前调整第一人称相机近裁剪面或道具层级。',
+        '注意手机中低端机帧率，控制动态光源数量与贴图分辨率。',
+      ],
       gateKey: 'verticalSlice',
       docRel: 'docs/规范/字体与声音.md',
       checks: [
@@ -205,10 +299,16 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
       ],
     },
     {
-      step: 5,
+      step: 6,
       short: '闭环与 3D 防线',
       title: '分批闭环开发与 UrhoX 防线',
       subtitle: '按体验闭环小步推进，同步落实 UrhoX 3D 避坑、老档与变现 8 条硬防线。',
+      why: 'UrhoX 3D 小游戏最常见的致命问题集中在多指摇杆串触、切后台 dt 爆炸穿墙、看广告丢声音与老档损坏，前置防线一次搞定。',
+      output: '完整可玩的全部闭环批次 + 8 条 UrhoX 工程防线逐项勾清。',
+      pitfalls: [
+        '左手移动摇杆与右手滑屏转视角必须按 touchId 严格隔离，弹弹窗瞬间清零摇杆输入。',
+        '看激励广告后经常触发底层音频失声，回到游戏第一时间重建音频上下文。',
+      ],
       docRel: 'docs/规范/UrhoX工程防线.md',
       checks: [
         { id: 's5_dt', label: '主循环与镜头/物理入口强制 dt 上限钳制（math.min(dt, 0.05)）' },
@@ -222,10 +322,16 @@ function getStepSpecs(dimension: SopGameDimension): StepSpec[] {
       ],
     },
     {
-      step: 6,
-      short: 'QA 与发版',
-      title: '全量 QA、授权发版与双驱迭代',
-      subtitle: '运行全量 QA 自动修清、备齐运营文案与双头图、确认版本三对齐后再独立授权上传。',
+      step: 7,
+      short: 'QA 发版与复盘',
+      title: '全量 QA、授权发版与上线复盘（门禁③）',
+      subtitle: '运行全量 QA 自动修清、备齐运营文案与双头图、确认版本三对齐后授权上传，上线后结合评价雷达持续优化。',
+      why: '发版前走完整 QA 与商店包装，上线后通过 GameHub 详情页监控热度与玩家差评痛点，把游戏越做越好。',
+      output: 'QA 0 阻断 HTML 报告 + 限长运营文案与 16:9 / 2.5:1 头图 + 已上架版本。',
+      pitfalls: [
+        '打包前务必核对脚本版本号、Maker 配置与 Git 提交三对齐，并关闭调试后门。',
+        '不要在未获明确授权时自动执行构建上传，先在本地完整跑通一遍真机/预览闭环。',
+      ],
       gateKey: 'releaseCandidate',
       docRel: 'docs/规范/QA发布与双驱迭代.md',
       checks: [
@@ -272,6 +378,7 @@ function makeBlankBoard(dimension: SopGameDimension = '3d'): SopProjectBoard {
   const is2d = dimension === '2d';
   return {
     version: '3.0.0',
+    boardSchemaVersion: 2,
     updatedAt: '',
     currentStep: 1,
     dimension,
@@ -328,6 +435,10 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
   projects,
   library,
   initialProjectId,
+  initialDraftId,
+  initialStep,
+  navigationNonce,
+  onOpenRadar,
   onSelectProjectDetail,
   onRefreshProjects,
   onOpenDoc,
@@ -339,9 +450,11 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
 
   const [drafts, setDrafts] = useState<SopDraftSummary[]>([]);
   const [draftsLoaded, setDraftsLoaded] = useState(false);
+  const [showCoachCard, setShowCoachCard] = useState(true);
 
   // Target: either a "from-scratch" draft or a local project
   const [target, setTarget] = useState<TargetRef>(() => {
+    if (initialDraftId) return { kind: 'draft', id: initialDraftId };
     if (initialProjectId) return { kind: 'project', id: initialProjectId };
     return { kind: 'draft', id: `new-${Date.now().toString(36)}` };
   });
@@ -363,6 +476,7 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
 
   const saveTimerRef = useRef<number | null>(null);
   const loadedTargetKeyRef = useRef<string>('');
+  const pendingStepOverrideRef = useRef<number | null>(initialStep || null);
 
   const refreshDrafts = async () => {
     const list = await window.gameHub.listSopDrafts();
@@ -370,13 +484,15 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
     return list;
   };
 
-  // Load saved drafts on mount; if no explicit project requested, prefer latest draft (or fresh blank game!)
+  // Load saved drafts on mount; if no explicit project/draft requested, prefer latest draft
   useEffect(() => {
     let cancelled = false;
     refreshDrafts().then((list) => {
       if (cancelled) return;
       setDraftsLoaded(true);
-      if (!initialProjectId && list.length > 0) {
+      if (initialDraftId) {
+        setTarget({ kind: 'draft', id: initialDraftId });
+      } else if (!initialProjectId && list.length > 0) {
         setTarget({ kind: 'draft', id: list[0].id });
       }
     });
@@ -392,12 +508,24 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
     }
   }, [library?.defaultWorkspaceRoot, createParentDir]);
 
-  // React to explicit navigation from a project detail page
+  // React to explicit navigation from CreationHome / Radar / ProjectDetail (consumed once per nonce)
   useEffect(() => {
+    if (!navigationNonce) return;
+    if (initialStep && initialStep >= 1 && initialStep <= 7) {
+      pendingStepOverrideRef.current = initialStep;
+    } else {
+      pendingStepOverrideRef.current = null;
+    }
+    if (initialDraftId) {
+      refreshDrafts().then(() => {
+        setTarget({ kind: 'draft', id: initialDraftId });
+      });
+      return;
+    }
     if (initialProjectId && activeProjects.some((p) => p.id === initialProjectId)) {
       setTarget({ kind: 'project', id: initialProjectId });
     }
-  }, [initialProjectId, activeProjects]);
+  }, [navigationNonce, initialProjectId, initialDraftId, initialStep, activeProjects]);
 
   const currentProject = useMemo(
     () =>
@@ -415,6 +543,16 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
     loadedTargetKeyRef.current = '';
     setSaveState('idle');
 
+    const applyLoaded = (loaded: SopProjectBoard) => {
+      const override = pendingStepOverrideRef.current;
+      pendingStepOverrideRef.current = null;
+      const nextStep =
+        override && override >= 1 && override <= 7
+          ? override
+          : Math.max(1, Math.min(7, loaded.currentStep || 1));
+      setBoard({ ...loaded, currentStep: nextStep });
+    };
+
     if (target.kind === 'project') {
       if (!currentProject) return;
       setLoadingBoard(true);
@@ -423,7 +561,7 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
         .then((loaded) => {
           if (cancelled) return;
           loadedTargetKeyRef.current = targetKey;
-          setBoard(loaded);
+          applyLoaded(loaded);
         })
         .finally(() => {
           if (!cancelled) setLoadingBoard(false);
@@ -437,13 +575,18 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
           .then((loaded) => {
             if (cancelled) return;
             loadedTargetKeyRef.current = targetKey;
-            setBoard(loaded);
+            applyLoaded(loaded);
           })
           .finally(() => {
             if (!cancelled) setLoadingBoard(false);
           });
       } else {
         loadedTargetKeyRef.current = targetKey;
+        if (pendingStepOverrideRef.current) {
+          const override = pendingStepOverrideRef.current;
+          pendingStepOverrideRef.current = null;
+          setBoard((prev) => ({ ...prev, currentStep: override }));
+        }
         setLoadingBoard(false);
       }
     }
@@ -638,7 +781,7 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
     try {
       const res = await window.gameHub.connectProjectSop(currentProject.path, mode);
       if (res.ok) {
-        const initStep = mode === 'existing' ? 5 : 1;
+        const initStep = mode === 'existing' ? 6 : 1;
         const nextBoard = { ...board, currentStep: initStep };
         setBoard(nextBoard);
         await window.gameHub.saveSopProjectBoard(currentProject.path, nextBoard, true);
@@ -667,7 +810,7 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
     [allCheckIds, board.checklist]
   );
   const totalPercent = Math.round((doneCount / Math.max(1, allCheckIds.length)) * 100);
-  const activeStepMeta = stepSpecs[Math.max(0, Math.min(5, board.currentStep - 1))];
+  const activeStepMeta = stepSpecs[Math.max(0, Math.min(6, board.currentStep - 1))];
 
   const selectedParadigm = useMemo(
     () =>
@@ -753,6 +896,24 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
     ];
 
     if (board.currentStep === 1) {
+      const refs = (board.inspiration?.referenceGames || [])
+        .map((r) => `《${r.title}》(${r.boardLabel || '热榜'}${r.recText ? `·卖点:${r.recText}` : ''})`)
+        .join('、');
+      return [
+        ...header,
+        board.genre ? `题材方向：${board.genre}` : '',
+        refs ? `风向标对标参考：${refs}` : '',
+        board.inspiration?.marketHook ? `市场借势切入：${board.inspiration.marketHook}` : '',
+        board.inspiration?.twist ? `差异化微创新：${board.inspiration.twist}` : '',
+        board.coreLoop ? `初步核心循环：${board.coreLoop}` : '',
+        board.outOfScope ? `首版砍范围（不做清单）：${board.outOfScope}` : '',
+        board.inspiration?.riskNote ? `需规避风险：${board.inspiration.riskNote}` : '',
+        `请先帮我把《${displayGameName}》的立项策划收口成：1) 一句话核心循环；2) 玩家首 30 秒体验动线；3) 首版 2 周可跑通的最小范围（明确砍掉哪些大坑）；随后带我进入第 2 步做原型验证。`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+    if (board.currentStep === 2) {
       return [
         ...header,
         board.coreLoop ? `核心循环：${board.coreLoop}` : '先帮我梳理 1 句话核心循环假设。',
@@ -766,7 +927,7 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
         .filter(Boolean)
         .join('\n');
     }
-    if (board.currentStep === 2) {
+    if (board.currentStep === 3) {
       return [
         ...header,
         board.playtestNotes ? `我的试玩观察：${board.playtestNotes}` : '',
@@ -775,7 +936,7 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
         .filter(Boolean)
         .join('\n');
     }
-    if (board.currentStep === 3) {
+    if (board.currentStep === 4) {
       const portraitTip =
         board.orientation === 'portrait'
           ? '竖屏单手操作须把高频互动收敛在底部 34% 拇指黄金区并留 ≥28dp 手势条安全距，'
@@ -789,13 +950,13 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
           : `按《3D界面与交互.md》先产出 1 张 3D 风格锚点主场景图，把 Design Token 写入 scripts/ui_theme.lua，${portraitTip}做出 1 段含真实 UI、核心 3D 资产与物理音效的首局样板，并验证多比例与右上角胶囊零遮挡。`,
       ].join('\n');
     }
-    if (board.currentStep === 4) {
+    if (board.currentStep === 5) {
       return [
         ...header,
         `请针对首局样板做多比例（4:3 / 16:9 / 20:9）与 60FPS 核验，输出截图供我验收拍板并冻结 ${is2d ? 'ui_theme_2d.lua' : 'ui_theme.lua'}。`,
       ].join('\n');
     }
-    if (board.currentStep === 5) {
+    if (board.currentStep === 6) {
       const nextBatch = board.batches.find((b) => !b.done);
       return [
         ...header,
@@ -1358,62 +1519,283 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
                       {activeStepMeta.subtitle}
                     </p>
                   </div>
-                  <button
-                    onClick={() => onOpenDoc(activeStepMeta.docRel)}
-                    className="h-8 px-3 rounded-lg text-xs font-medium border inline-flex items-center gap-1 cursor-pointer hover:opacity-80 shrink-0"
-                    style={{
-                      backgroundColor: 'var(--bg-surface-strong)',
-                      borderColor: 'var(--border-subtle)',
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    <span>对应规范</span>
-                    <ArrowUpRight className="w-3.5 h-3.5" />
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      onClick={() => setShowCoachCard((v) => !v)}
+                      className="h-8 px-2.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1 cursor-pointer hover:opacity-80"
+                      style={{
+                        backgroundColor: showCoachCard ? 'var(--accent-soft)' : 'var(--bg-surface-strong)',
+                        borderColor: showCoachCard ? 'var(--accent-primary)' : 'var(--border-subtle)',
+                        color: showCoachCard ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                      }}
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>{showCoachCard ? '收起锦囊' : '新手锦囊'}</span>
+                    </button>
+                    <button
+                      onClick={() => onOpenDoc(activeStepMeta.docRel)}
+                      className="h-8 px-3 rounded-lg text-xs font-medium border inline-flex items-center gap-1 cursor-pointer hover:opacity-80"
+                      style={{
+                        backgroundColor: 'var(--bg-surface-strong)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <span>对应规范</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
 
-                {/* ===== STEP 1: 从零命名 + 3D/2D 视角品类 + 核心循环 ===== */}
+                {/* Beginner-Friendly Coaching & Pitfall Guard Card */}
+                {showCoachCard && (
+                  <div
+                    className="rounded-2xl p-4 border space-y-2.5 text-xs"
+                    style={{
+                      backgroundColor: 'var(--bg-elevated)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <div className="font-semibold flex items-center gap-1.5 text-blue-600 dark:text-blue-400">
+                          <Lightbulb className="w-3.5 h-3.5" />
+                          <span>这一步为什么要做？</span>
+                        </div>
+                        <p className="leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                          {activeStepMeta.why}
+                        </p>
+                      </div>
+                      <div className="space-y-1">
+                        <div className="font-semibold flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
+                          <Check className="w-3.5 h-3.5" />
+                          <span>本步完成后的交付物</span>
+                        </div>
+                        <p className="leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                          {activeStepMeta.output}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className="pt-2.5 border-t grid grid-cols-1 md:grid-cols-2 gap-2"
+                      style={{ borderColor: 'var(--border-subtle)' }}
+                    >
+                      {activeStepMeta.pitfalls.map((pit, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-start gap-1.5 text-[11.5px] leading-relaxed"
+                          style={{ color: 'var(--text-muted)' }}
+                        >
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                          <span>
+                            <strong className="text-amber-700 dark:text-amber-400">避坑：</strong>
+                            {pit}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* ===== STEP 1: 找题材与立项构思（接通游戏风向标） ===== */}
                 {board.currentStep === 1 && (
                   <div className="space-y-5 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-                    {/* Draft Game Name Input (for from-scratch projects) */}
-                    {target.kind === 'draft' && (
-                      <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                        <div className="md:col-span-7 space-y-1">
-                          <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                            新游戏名称（暂定名）
-                          </label>
-                          <input
-                            type="text"
-                            value={board.gameName || ''}
-                            onChange={(e) => updateBoard((prev) => ({ ...prev, gameName: e.target.value }))}
-                            placeholder={is2d ? '例：花屿茶屋 2D / 星穹秘境' : '例：星光烘焙屋 3D / 机械装配工坊'}
-                            className="w-full h-9 px-3.5 rounded-xl text-[13px] outline-none border"
-                            style={{
-                              backgroundColor: 'var(--bg-surface-strong)',
-                              borderColor: 'var(--border-subtle)',
-                              color: 'var(--text-primary)',
-                            }}
-                          />
+                    {/* Radar Reference Banner */}
+                    <div
+                      className="p-4 rounded-2xl border space-y-3"
+                      style={{
+                        backgroundColor: 'var(--bg-surface-strong)',
+                        borderColor: 'var(--border-subtle)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <Compass className="w-4 h-4 text-orange-500" />
+                          <span className="text-xs font-bold">TapTap 游戏风向标 · 题材对标来源</span>
                         </div>
-                        <div className="md:col-span-5 space-y-1">
-                          <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                            题材关键词
-                          </label>
-                          <input
-                            type="text"
-                            value={board.genre || ''}
-                            onChange={(e) => updateBoard((prev) => ({ ...prev, genre: e.target.value }))}
-                            placeholder={is2d ? '例：治愈经营 / 肉鸽卡牌 / 像素冒险' : '例：第一人称开店 / 都市驾驶 / 手工修复'}
-                            className="w-full h-9 px-3.5 rounded-xl text-[13px] outline-none border"
-                            style={{
-                              backgroundColor: 'var(--bg-surface-strong)',
-                              borderColor: 'var(--border-subtle)',
-                              color: 'var(--text-primary)',
-                            }}
-                          />
+                        <button
+                          onClick={onOpenRadar}
+                          className="h-7 px-3 rounded-lg text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer hover:opacity-90"
+                          style={{ background: 'linear-gradient(135deg, #F97316 0%, #EA580C 100%)' }}
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>去游戏风向标找爆款 / AI 构思</span>
+                        </button>
+                      </div>
+
+                      {board.inspiration?.referenceGames && board.inspiration.referenceGames.length > 0 ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {board.inspiration.referenceGames.map((ref) => (
+                            <div
+                              key={ref.appId}
+                              className="p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs"
+                              style={{
+                                backgroundColor: 'var(--bg-elevated)',
+                                borderColor: 'var(--border-subtle)',
+                              }}
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold truncate">《{ref.title}》</div>
+                                <div className="text-[11px] truncate mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                                  {ref.boardLabel || 'TapTap 热榜'}
+                                  {ref.hits ? ` · 热度 ${fmtRadarHeat(ref.hits)}` : ''}
+                                  {ref.score ? ` · 评分 ${ref.score}` : ''}
+                                </div>
+                              </div>
+                              <button
+                                onClick={() =>
+                                  window.gameHub.openExternal(`https://www.taptap.cn/app/${ref.appId}`)
+                                }
+                                className="text-[11px] font-medium hover:underline cursor-pointer shrink-0"
+                                style={{ color: 'var(--accent-primary)' }}
+                              >
+                                看商店
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                          还没有绑定热榜参考游戏：推荐先点右上角进入「游戏风向标」，看看当前热门榜、聚光灯创意与 TapTap 制造榜有哪些飙升黑马，挑选 1~3 款对标后一键采纳回来。
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Core Naming, Genre & Orientation Fields */}
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                      <div className="md:col-span-5 space-y-1">
+                        <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                          新游戏名称（暂定名）
+                        </label>
+                        <input
+                          type="text"
+                          value={board.gameName || currentProject?.name || ''}
+                          onChange={(e) => updateBoard((prev) => ({ ...prev, gameName: e.target.value }))}
+                          placeholder={is2d ? '例：花屿茶屋 2D / 星穹秘境' : '例：星光烘焙屋 3D / 夜市铁板烧'}
+                          className="w-full h-9 px-3.5 rounded-xl text-[13px] outline-none border"
+                          style={{
+                            backgroundColor: 'var(--bg-surface-strong)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }}
+                        />
+                      </div>
+                      <div className="md:col-span-4 space-y-1">
+                        <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                          题材组合关键词
+                        </label>
+                        <input
+                          type="text"
+                          value={board.genre || ''}
+                          onChange={(e) => updateBoard((prev) => ({ ...prev, genre: e.target.value }))}
+                          placeholder={is2d ? '例：治愈模拟经营 + 轻量合成' : '例：第一人称开店 + 解压手工'}
+                          className="w-full h-9 px-3.5 rounded-xl text-[13px] outline-none border"
+                          style={{
+                            backgroundColor: 'var(--bg-surface-strong)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }}
+                        />
+                      </div>
+                      <div className="md:col-span-3 space-y-1">
+                        <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                          屏幕方向
+                        </label>
+                        <div
+                          className="grid grid-cols-2 p-0.5 rounded-xl border h-9"
+                          style={{
+                            backgroundColor: 'var(--bg-elevated)',
+                            borderColor: 'var(--border-subtle)',
+                          }}
+                        >
+                          {(
+                            [
+                              { id: 'landscape', label: '横屏 16:9' },
+                              { id: 'portrait', label: '竖屏 9:16' },
+                            ] as const
+                          ).map((o) => {
+                            const active = board.orientation === o.id;
+                            return (
+                              <button
+                                key={o.id}
+                                type="button"
+                                onClick={() => handleSwitchOrientation(o.id)}
+                                className="rounded-lg text-xs font-medium cursor-pointer transition-all"
+                                style={{
+                                  backgroundColor: active ? 'var(--bg-surface-strong)' : 'transparent',
+                                  color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                                }}
+                              >
+                                {o.label}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
-                    )}
+                    </div>
+
+                    {/* Market Hook & Twist */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                          借势理由（为什么玩家看到就会想点进来？）
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={board.inspiration?.marketHook || ''}
+                          onChange={(e) =>
+                            updateBoard((prev) => ({
+                              ...prev,
+                              inspiration: {
+                                source: prev.inspiration?.source || 'manual',
+                                ...prev.inspiration,
+                                marketHook: e.target.value,
+                              },
+                            }))
+                          }
+                          placeholder="例：TapTap 制造里第一人称开店与解压整理类热度飙升，玩家天然对“亲手摆摊收钱”有强代入感..."
+                          className="w-full rounded-xl px-3.5 py-2.5 text-[13px] outline-none resize-none border"
+                          style={{
+                            backgroundColor: 'var(--bg-surface-strong)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                          差异化微创新（和现有爆款最大的 1 个不同点）
+                        </label>
+                        <textarea
+                          rows={2}
+                          value={board.inspiration?.twist || ''}
+                          onChange={(e) =>
+                            updateBoard((prev) => ({
+                              ...prev,
+                              inspiration: {
+                                source: prev.inspiration?.source || 'manual',
+                                ...prev.inspiration,
+                                twist: e.target.value,
+                              },
+                            }))
+                          }
+                          placeholder="例：把传统点菜单升级成“物理颠勺+奇葩顾客随机事件”，30 秒就有爆笑切片传播点..."
+                          className="w-full rounded-xl px-3.5 py-2.5 text-[13px] outline-none resize-none border"
+                          style={{
+                            backgroundColor: 'var(--bg-surface-strong)',
+                            borderColor: 'var(--border-subtle)',
+                            color: 'var(--text-primary)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* ===== STEP 2: 核心循环 + 3D/2D 视角品类 + 原型边界 ===== */}
+                {board.currentStep === 2 && (
+                  <div className="space-y-5 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
 
                     {/* Perspective / Sub-genre + Orientation + Visual Ref */}
                     <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -1593,8 +1975,8 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
                   </div>
                 )}
 
-                {/* ===== STEP 2 ===== */}
-                {board.currentStep === 2 && (
+                {/* ===== STEP 3 ===== */}
+                {board.currentStep === 3 && (
                   <div className="space-y-2 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                     <label className="text-xs font-medium block" style={{ color: 'var(--text-secondary)' }}>
                       {is2d ? '2D 色块原型试玩观察与取舍记录' : '3D 白模试玩观察与取舍记录'}
@@ -1618,8 +2000,8 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
                   </div>
                 )}
 
-                {/* ===== STEP 3: 3D 或 2D 范式 4 选 1 + 字体与色板实时预览 ===== */}
-                {board.currentStep === 3 && (
+                {/* ===== STEP 4: 3D 或 2D 范式 4 选 1 + 字体与色板实时预览 ===== */}
+                {board.currentStep === 4 && (
                   <div className="space-y-5 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                     <div className="space-y-3">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1878,8 +2260,8 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
                   </div>
                 )}
 
-                {/* ===== STEP 4 ===== */}
-                {board.currentStep === 4 && (
+                {/* ===== STEP 5 ===== */}
+                {board.currentStep === 5 && (
                   <div
                     className="pt-4 border-t grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs"
                     style={{ borderColor: 'var(--border-subtle)' }}
@@ -1922,9 +2304,44 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
                   </div>
                 )}
 
-                {/* ===== STEP 5 ===== */}
-                {board.currentStep === 5 && (
+                {/* ===== STEP 6 ===== */}
+                {board.currentStep === 6 && (
                   <div className="space-y-3 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+                    {currentProject && (
+                      <div
+                        className="px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2 flex-wrap text-xs"
+                        style={{
+                          backgroundColor: 'var(--bg-surface-strong)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                      >
+                        <div className="flex items-center gap-2.5 flex-wrap">
+                          <GitBranch className="w-3.5 h-3.5 text-blue-600" />
+                          <span>
+                            本地项目实况：分支 <strong className="font-mono">{currentProject.git.branch || 'main'}</strong>
+                          </span>
+                          <span>·</span>
+                          <span
+                            className="font-medium"
+                            style={{
+                              color: currentProject.git.dirtyCount > 0 ? '#E11D48' : '#059669',
+                            }}
+                          >
+                            {currentProject.git.dirtyCount > 0
+                              ? `${currentProject.git.dirtyCount} 项改动待提交`
+                              : '工作区已全部提交'}
+                          </span>
+                          <span>· 累计 {currentProject.git.totalCommits} 次提交</span>
+                        </div>
+                        <button
+                          onClick={() => onSelectProjectDetail(currentProject.id)}
+                          className="text-xs font-medium cursor-pointer hover:underline"
+                          style={{ color: 'var(--accent-primary)' }}
+                        >
+                          查看 Git 演进树 →
+                        </button>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
                         体验闭环批次（逐批推进）
@@ -2020,12 +2437,18 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
                   </div>
                 )}
 
-                {/* ===== STEP 6 ===== */}
-                {board.currentStep === 6 && (
+                {/* ===== STEP 7 ===== */}
+                {board.currentStep === 7 && (
                   <div className="space-y-4 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                     {currentProject && (
-                      <div className="flex items-center justify-between gap-2 flex-wrap text-xs">
-                        <div className="flex items-center gap-2">
+                      <div
+                        className="p-3.5 rounded-xl border flex items-center justify-between gap-3 flex-wrap text-xs"
+                        style={{
+                          backgroundColor: 'var(--bg-surface-strong)',
+                          borderColor: 'var(--border-subtle)',
+                        }}
+                      >
+                        <div className="flex items-center gap-2.5 flex-wrap">
                           {currentProject.versionMismatch ? (
                             <AlertTriangle className="w-4 h-4 text-rose-500" />
                           ) : (
@@ -2035,13 +2458,19 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
                             当前版本 <strong className="font-mono">{currentProject.displayVersion}</strong> ·{' '}
                             {currentProject.versionMismatch ? '检测到版本不一致，构建前请三处对齐' : '三处版本号已对齐'}
                           </span>
+                          {currentProject.taptapStats && (
+                            <span className="px-2 py-0.5 rounded-md bg-orange-500/12 text-orange-600 dark:text-orange-400 font-semibold">
+                              TapTap 热度 {fmtRadarHeat(currentProject.taptapStats.heat)}
+                              {currentProject.taptapStats.score ? ` · ${currentProject.taptapStats.score}分` : ''}
+                            </span>
+                          )}
                         </div>
                         <button
                           onClick={() => onSelectProjectDetail(currentProject.id)}
-                          className="text-xs font-medium cursor-pointer hover:underline"
+                          className="text-xs font-semibold cursor-pointer hover:underline"
                           style={{ color: 'var(--accent-primary)' }}
                         >
-                          去详情页打卡 / 看评价雷达 →
+                          去详情页打卡 / 看玩家评价雷达 →
                         </button>
                       </div>
                     )}
@@ -2133,7 +2562,7 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
                 <div className="space-y-1.5 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                   <div className="flex items-center justify-between pb-1">
                     <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                      {board.currentStep === 5
+                      {board.currentStep === 6
                         ? is2d
                           ? '2D 平面与上线防线（8 项）'
                           : 'UrhoX 3D 与上线防线（8 项）'
@@ -2147,7 +2576,7 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
 
                   <div
                     className={`grid grid-cols-1 ${
-                      board.currentStep === 5 ? 'md:grid-cols-2 gap-x-5' : ''
+                      board.currentStep === 6 ? 'md:grid-cols-2 gap-x-5' : ''
                     } gap-y-0.5`}
                   >
                     {activeStepMeta.checks.map((c) => {
@@ -2217,9 +2646,9 @@ export const SopWorkbenchPanel: React.FC<SopWorkbenchPanelProps> = ({
                     <span>上一步</span>
                   </button>
                   <button
-                    disabled={board.currentStep >= 6}
+                    disabled={board.currentStep >= 7}
                     onClick={() =>
-                      updateBoard((prev) => ({ ...prev, currentStep: Math.min(6, prev.currentStep + 1) }))
+                      updateBoard((prev) => ({ ...prev, currentStep: Math.min(7, prev.currentStep + 1) }))
                     }
                     className="h-8 px-2.5 rounded-lg text-xs font-medium border inline-flex items-center gap-1 cursor-pointer disabled:opacity-35"
                     style={{

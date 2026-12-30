@@ -111,9 +111,14 @@ export const MermaidDiagram: React.FC<MermaidDiagramProps> = ({ code, theme }) =
         const renderId = `mmd_${reactId}_${Date.now()}`;
         const result = await m.render(renderId, code.trim());
         if (!cancelled) {
-          const parsedVb = parseSvgViewBox(result.svg);
+          // Defense-in-depth SVG sanitization on top of Mermaid strict securityLevel
+          const safeRawSvg = result.svg
+            .replace(/<script[\s\S]*?<\/script>/gi, '')
+            .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+            .replace(/javascript:/gi, '');
+          const parsedVb = parseSvgViewBox(safeRawSvg);
           // Make SVG fill its sized wrapper cleanly with crisp vector scaling
-          const normalizedSvg = result.svg.replace(/<svg([^>]*)>/i, (_full, attrs: string) => {
+          const normalizedSvg = safeRawSvg.replace(/<svg([^>]*)>/i, (_full, attrs: string) => {
             const cleaned = attrs
               .replace(/\sstyle="[^"]*"/gi, '')
               .replace(/\swidth="[^"]*"/gi, '')

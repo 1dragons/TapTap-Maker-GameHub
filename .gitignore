@@ -8,6 +8,7 @@ release/
 
 # Local personal state, notes, todos, custom covers & machine paths (NEVER commit!)
 data/
+.agent_tmp/
 *.local.json
 videos/
 sop/library/fonts/

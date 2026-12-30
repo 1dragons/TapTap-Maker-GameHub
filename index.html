@@ -3,7 +3,11 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GameHub 游戏总控台</title>
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: gamehub-media: gamehub-sop: https://*.tapimg.com https://*.taptap.cn https://*.tapimg.net; font-src 'self' data: gamehub-sop:; connect-src 'self' ws: http://localhost:* https://*.taptap.cn; object-src 'none'; base-uri 'self';"
+    />
+    <title>GameHub · 独立游戏创作与管理工作台</title>
   </head>
   <body class="overflow-hidden select-none">
     <div id="root"></div>

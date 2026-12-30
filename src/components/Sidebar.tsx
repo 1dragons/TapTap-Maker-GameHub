@@ -5,12 +5,14 @@ import {
   Archive,
   ArrowUpCircle,
   BookOpen,
+  Compass,
   Gamepad2,
   GitCommitVertical,
   LayoutGrid,
   Lightbulb,
   Package,
   RefreshCw,
+  Rocket,
   Settings,
   ShieldCheck,
   Sparkles,
@@ -67,7 +69,35 @@ export const Sidebar: React.FC<SidebarProps> = ({
     globalNoteCount +
     active.reduce((sum, p) => sum + p.todos.filter((t) => !t.done).length, 0);
 
-  const navItems: {
+  const creationNavItems: {
+    id: QuickFilterId;
+    label: string;
+    badge?: string | number;
+    icon: React.ReactNode;
+    hot?: boolean;
+  }[] = [
+    {
+      id: 'creation',
+      label: '创作起航',
+      badge: '7步',
+      icon: <Sparkles className="w-4 h-4" />,
+    },
+    {
+      id: 'radar',
+      label: '游戏风向标',
+      badge: '热榜',
+      icon: <Compass className="w-4 h-4" />,
+      hot: true,
+    },
+    {
+      id: 'sop',
+      label: '一步步做游戏',
+      badge: active.filter((p) => p.sop.hasSop).length || undefined,
+      icon: <Rocket className="w-4 h-4" />,
+    },
+  ];
+
+  const studioNavItems: {
     id: QuickFilterId;
     label: string;
     count: number;
@@ -85,12 +115,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: '工作室脉搏',
       count: active.reduce((s, p) => s + (p.git.isGit ? 1 : 0), 0),
       icon: <Activity className="w-4 h-4" />,
-    },
-    {
-      id: 'sop',
-      label: 'SOP 中心',
-      count: active.filter((p) => p.sop.hasSop).length,
-      icon: <BookOpen className="w-4 h-4" />,
     },
     {
       id: 'board',
@@ -127,7 +151,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
-  const primaryRootLabel = roots[0] || '点击设置选择游戏目录';
+  const primaryRootLabel = roots[0] || '从 0 做出你的游戏';
 
   return (
     <aside
@@ -139,7 +163,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Top Workspace Brand Header (Draggable) */}
       <div className="titlebar-drag h-13 px-4 flex items-center justify-between shrink-0">
         <button
-          onClick={() => onSelectHomeFilter('all')}
+          onClick={() => onSelectHomeFilter('creation')}
           className="titlebar-nodrag flex items-center gap-2.5 cursor-pointer group"
         >
           <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25">
@@ -159,16 +183,84 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Scrollable Navigation Groups */}
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-5">
-        {/* Group 1: Console Views */}
+        {/* Group 1: Create Your Game (Primary Journey) */}
         <div>
           <div
             className="px-2.5 mb-1.5 text-[11px] font-medium tracking-wide"
             style={{ color: 'var(--text-muted)' }}
           >
-            控制台视图
+            从 0 做游戏
           </div>
           <nav className="space-y-0.5">
-            {navItems.map((item) => {
+            {creationNavItems.map((item) => {
+              const isSelected = !selectedProjectId && !stageFilter && quickFilter === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => onSelectHomeFilter(item.id)}
+                  className="w-full h-9 px-2.5 rounded-xl flex items-center justify-between text-[13px] transition-all cursor-pointer"
+                  style={{
+                    backgroundColor: isSelected ? 'var(--bg-active-nav)' : 'transparent',
+                    color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    fontWeight: isSelected ? 600 : 500,
+                    boxShadow: isSelected ? 'var(--card-shadow)' : 'none',
+                    border: isSelected
+                      ? '1px solid var(--border-subtle)'
+                      : '1px solid transparent',
+                  }}
+                >
+                  <span className="flex items-center gap-2.5 truncate">
+                    <span
+                      style={{
+                        color: isSelected
+                          ? item.hot
+                            ? '#EA580C'
+                            : 'var(--accent-primary)'
+                          : item.hot
+                          ? '#F97316'
+                          : 'var(--text-muted)',
+                      }}
+                    >
+                      {item.icon}
+                    </span>
+                    <span className="truncate">{item.label}</span>
+                  </span>
+
+                  {item.badge !== undefined && (
+                    <span
+                      className="text-[10px] font-semibold px-1.5 py-0.5 rounded-md"
+                      style={{
+                        backgroundColor: item.hot
+                          ? 'rgba(249,115,22,0.14)'
+                          : isSelected
+                          ? 'var(--accent-soft)'
+                          : 'var(--bg-elevated)',
+                        color: item.hot
+                          ? '#EA580C'
+                          : isSelected
+                          ? 'var(--accent-primary)'
+                          : 'var(--text-muted)',
+                      }}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Group 2: Studio Library & Management */}
+        <div>
+          <div
+            className="px-2.5 mb-1.5 text-[11px] font-medium tracking-wide"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            我的游戏库
+          </div>
+          <nav className="space-y-0.5">
+            {studioNavItems.map((item) => {
               const isSelected = !selectedProjectId && !stageFilter && quickFilter === item.id;
               return (
                 <button
@@ -383,26 +475,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
 
           <button
-            onClick={() => onSelectHomeFilter('sop')}
-            title="打开内置小游戏开发 SOP 中心"
-            className="col-span-2 h-9 px-2 rounded-xl flex items-center justify-center gap-1 text-xs font-medium transition-all cursor-pointer hover:border-blue-400 hover:text-blue-600"
+            onClick={() => onSelectHomeFilter('radar')}
+            title="快速打开游戏风向标"
+            className="col-span-2 h-9 px-2 rounded-xl flex items-center justify-center gap-1 text-xs font-medium transition-all cursor-pointer hover:border-orange-400 hover:text-orange-600"
             style={{
               backgroundColor:
-                !selectedProjectId && quickFilter === 'sop'
+                !selectedProjectId && quickFilter === 'radar'
                   ? 'var(--bg-active-nav)'
                   : 'var(--bg-surface)',
               color:
-                !selectedProjectId && quickFilter === 'sop'
-                  ? 'var(--accent-primary)'
+                !selectedProjectId && quickFilter === 'radar'
+                  ? '#EA580C'
                   : 'var(--text-secondary)',
               border:
-                !selectedProjectId && quickFilter === 'sop'
-                  ? '1px solid var(--accent-primary)'
+                !selectedProjectId && quickFilter === 'radar'
+                  ? '1px solid #F97316'
                   : '1px solid var(--border-subtle)',
             }}
           >
-            <BookOpen className="w-3.5 h-3.5 text-blue-600" />
-            <span>SOP</span>
+            <Compass className="w-3.5 h-3.5 text-orange-500" />
+            <span>风向标</span>
           </button>
         </div>
 
@@ -412,7 +504,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <span className="inline-flex items-center gap-1 truncate">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span className="truncate">本地只读 · v{appVersion || '1.2.0'}</span>
+            <span className="truncate">本地只读 · v{appVersion || '1.5.0'}</span>
           </span>
           <button
             type="button"

@@ -896,7 +896,16 @@ export function installSopSkill(
 }
 
 async function fetchToFile(url: string, destPath: string): Promise<void> {
-  const res = await net.fetch(url, { redirect: 'follow' });
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    throw new Error('无效的字体下载地址');
+  }
+  if (parsedUrl.protocol !== 'https:') {
+    throw new Error('出于安全考虑，仅允许通过 HTTPS 协议下载开源字体');
+  }
+  const res = await net.fetch(parsedUrl.toString(), { redirect: 'follow' });
   if (!res.ok) {
     throw new Error(`下载失败 (${res.status}): ${url}`);
   }
@@ -914,6 +923,7 @@ function createDefaultProjectBoard(dimension: '3d' | '2d' = '3d'): SopProjectBoa
   const is2d = dimension === '2d';
   return {
     version: '3.0.0',
+    boardSchemaVersion: 2,
     updatedAt: new Date().toISOString(),
     currentStep: 1,
     dimension,
@@ -970,10 +980,20 @@ function hydrateBoard(raw: Partial<SopProjectBoard>): SopProjectBoard {
       ? '2d'
       : '3d';
   const def = createDefaultProjectBoard(inferredDim);
+  const rawStep = Number(raw.currentStep || 1);
+  // Seamless migration from legacy 6-step boards (no boardSchemaVersion) to 7-step boards
+  const isLegacySchema = !raw.boardSchemaVersion || raw.boardSchemaVersion < 2;
+  const migratedStep = isLegacySchema
+    ? Math.min(7, Math.max(1, rawStep) + 1)
+    : Math.min(7, Math.max(1, rawStep));
+
   return {
     ...def,
     ...raw,
+    boardSchemaVersion: 2,
+    currentStep: migratedStep,
     dimension: inferredDim,
+    inspiration: raw.inspiration ? { ...raw.inspiration } : undefined,
     customColors: { ...def.customColors, ...(raw.customColors || {}) },
     checklist: { ...(raw.checklist || {}) },
     gates: {
@@ -1044,6 +1064,7 @@ export function saveSopProjectBoard(
     const nextBoard: SopProjectBoard = {
       ...board,
       version: '3.0.0',
+      boardSchemaVersion: 2,
       updatedAt: new Date().toISOString(),
     };
     const boardPath = path.join(stateDir, 'board.json');
@@ -1054,22 +1075,24 @@ export function saveSopProjectBoard(
       const is2d = nextBoard.dimension === '2d';
       const stageNames = is2d
         ? [
-            '01 立项定位与 2D 色块原型',
-            '02 玩法方向确认（门禁①）',
-            '03 2D 视觉范式、字体与首局样板',
-            '04 样板确认并冻结 Token（门禁②）',
-            '05 分批闭环开发与 2D 工程防线',
-            '06 全量 QA、授权发版与双驱迭代（门禁③）',
+            '01 找题材与立项构思',
+            '02 核心循环与 2D 色块原型',
+            '03 玩法方向确认（门禁①）',
+            '04 2D 视觉范式、字体与首局样板',
+            '05 样板确认并冻结 Token（门禁②）',
+            '06 分批闭环开发与 2D 工程防线',
+            '07 全量 QA、授权发版与上线复盘（门禁③）',
           ]
         : [
-            '01 立项定位与 3D 白模原型',
-            '02 玩法方向确认（门禁①）',
-            '03 3D 视觉范式、字体与首局样板',
-            '04 样板确认并冻结 Token（门禁②）',
-            '05 分批闭环开发与 UrhoX 防线',
-            '06 全量 QA、授权发版与双驱迭代（门禁③）',
+            '01 找题材与立项构思',
+            '02 核心循环与 3D 白模原型',
+            '03 玩法方向确认（门禁①）',
+            '04 3D 视觉范式、字体与首局样板',
+            '05 样板确认并冻结 Token（门禁②）',
+            '06 分批闭环开发与 UrhoX 防线',
+            '07 全量 QA、授权发版与上线复盘（门禁③）',
           ];
-      const stepLabel = stageNames[Math.max(0, Math.min(5, (nextBoard.currentStep || 1) - 1))];
+      const stepLabel = stageNames[Math.max(0, Math.min(6, (nextBoard.currentStep || 1) - 1))];
       const perspMap: Record<string, string> = {
         'fpv-3d': '第一人称 3D（FPV）',
         'tps-3d': '第三人称 3D',
@@ -1086,12 +1109,12 @@ export function saveSopProjectBoard(
         nanovg: '纯 NanoVG 手绘',
       };
       const doneChecks = Object.values(nextBoard.checklist).filter(Boolean).length;
-      const totalChecks = Object.keys(nextBoard.checklist).length;
+      const totalChecks = Math.max(Object.keys(nextBoard.checklist).length, 29);
 
       const progressBlock = [
-        '## GameHub 从零做游戏向导快照',
+        '## GameHub 7 步做游戏向导快照',
         `- 更新时间：${nextBoard.updatedAt.slice(0, 16).replace('T', ' ')}`,
-        `- 制作路线：**${is2d ? '2D 平面游戏' : '3D 立体游戏'}** · 当前阶段：**${stepLabel}**（清单完成 ${doneChecks}/${Math.max(totalChecks, 1)}）`,
+        `- 制作路线：**${is2d ? '2D 平面游戏' : '3D 立体游戏'}** · 当前阶段：**${stepLabel}**（清单完成 ${doneChecks}/${totalChecks}）`,
         `- 门禁① 玩法确认：${nextBoard.gates.gameplay.approved ? `已确认（${nextBoard.gates.gameplay.approvedAt?.slice(0, 10) || ''}）` : '待确认'}`,
         `- 门禁② 样板冻结：${nextBoard.gates.verticalSlice.approved ? `已确认（${nextBoard.gates.verticalSlice.approvedAt?.slice(0, 10) || ''}）` : '待确认'}`,
         `- 门禁③ 发布候选：${nextBoard.gates.releaseCandidate.approved ? `已确认（${nextBoard.gates.releaseCandidate.approvedAt?.slice(0, 10) || ''}）· 上传仍须单独授权` : '待确认'}`,
@@ -1099,8 +1122,14 @@ export function saveSopProjectBoard(
         ...nextBoard.batches.map((b) => `  - [${b.done ? 'x' : ' '}] ${b.title}`),
       ].join('\n');
 
+      const insp = nextBoard.inspiration;
+      const refNames = (insp?.referenceGames || []).map((g) => `《${g.title}》`).join('、');
       const decisionBlock = [
-        '## GameHub 从零做游戏冻结决策',
+        '## GameHub 7 步做游戏冻结决策',
+        ...(nextBoard.genre ? [`- 题材方向：${nextBoard.genre}`] : []),
+        ...(refNames ? [`- 风向标对标参考：${refNames}`] : []),
+        ...(insp?.marketHook ? [`- 市场切入点：${insp.marketHook}`] : []),
+        ...(insp?.twist ? [`- 差异化微创新：${insp.twist}`] : []),
         `- 维度与视角：${is2d ? '2D 平面' : '3D 立体'} · ${perspMap[nextBoard.perspective] || nextBoard.perspective} · ${nextBoard.orientation === 'portrait' ? '竖屏 9:16' : '横屏 16:9'}`,
         ...(is2d && nextBoard.renderMode2d ? [`- 2D 渲染方案：${renderMap[nextBoard.renderMode2d] || nextBoard.renderMode2d}`] : []),
         `- 一句话核心循环：${nextBoard.coreLoop || '待填写'}`,
@@ -1144,12 +1173,18 @@ export function listSopDrafts(store: HubStore): SopDraftSummary[] {
         const parsed = hydrateBoard(
           JSON.parse(fs.readFileSync(full, 'utf-8').replace(/^\uFEFF/, '')) as Partial<SopProjectBoard>
         );
+        const doneChecks = Object.values(parsed.checklist || {}).filter(Boolean).length;
         results.push({
           id,
           name: parsed.gameName?.trim() || '未命名新游企划',
+          genre: parsed.genre?.trim() || undefined,
+          coreLoop: parsed.coreLoop?.trim() || undefined,
           dimension: parsed.dimension,
           perspective: parsed.perspective,
+          orientation: parsed.orientation,
           currentStep: parsed.currentStep || 1,
+          doneChecks,
+          totalChecks: 29,
           updatedAt: parsed.updatedAt || fs.statSync(full).mtime.toISOString(),
         });
       } catch {
@@ -1187,6 +1222,7 @@ export function saveSopDraft(
     const nextBoard: SopProjectBoard = {
       ...board,
       version: '3.0.0',
+      boardSchemaVersion: 2,
       updatedAt: new Date().toISOString(),
     };
     fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify(nextBoard, null, 2) + '\n', 'utf-8');
@@ -1261,6 +1297,7 @@ export function createSopGameProject(
       ...options.board,
       gameName: displayName,
       version: '3.0.0',
+      boardSchemaVersion: 2,
       updatedAt: new Date().toISOString(),
     };
     const saved = saveSopProjectBoard(store, projectPath, boardToSave, true);
@@ -1369,8 +1406,12 @@ export async function downloadSopFonts(
             return null;
           };
           const found = findMatch(extractDir);
-          if (!found) {
-            throw new Error(`压缩包中未找到字体文件 ${path.basename(relFont)}`);
+          const resolvedExtract = path.resolve(extractDir).toLowerCase();
+          if (
+            !found ||
+            !path.resolve(found).toLowerCase().startsWith(resolvedExtract + path.sep)
+          ) {
+            throw new Error(`压缩包中未找到合法字体文件 ${path.basename(relFont)}`);
           }
           fs.mkdirSync(path.dirname(targetFontFile), { recursive: true });
           fs.copyFileSync(found, targetFontFile);

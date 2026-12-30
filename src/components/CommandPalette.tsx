@@ -3,6 +3,7 @@ import {
   Activity,
   BookOpen,
   Code2,
+  Compass,
   CornerDownLeft,
   ExternalLink,
   FolderOpen,
@@ -10,8 +11,10 @@ import {
   Lightbulb,
   Moon,
   RefreshCw,
+  Rocket,
   Search,
   Settings,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import { ProjectCardData, QuickFilterId } from '../types';
@@ -107,6 +110,39 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     // Studio commands
     const cmds: PaletteItem[] = [
       {
+        id: 'cmd-creation',
+        section: 'commands',
+        title: '创作起航（7 步从零做游戏总览）',
+        subtitle: '查看 7 步创作路线图、风向标速览与正在孵化的新游草案',
+        icon: <Sparkles className="w-4 h-4 text-blue-600" />,
+        run: () => {
+          onNavigateView('creation');
+          onClose();
+        },
+      },
+      {
+        id: 'cmd-radar',
+        section: 'commands',
+        title: '游戏风向标（TapTap 热度榜与 AI 构思新题材）',
+        subtitle: '浏览热门/新品/聚光灯/TapTap制造榜与今日上新，拆解爆款题材',
+        icon: <Compass className="w-4 h-4 text-orange-500" />,
+        run: () => {
+          onNavigateView('radar');
+          onClose();
+        },
+      },
+      {
+        id: 'cmd-sop',
+        section: 'commands',
+        title: '一步步做游戏（7 步陪跑向导 & UI/字体/手册）',
+        subtitle: '按步骤推进找题材、白模原型、视觉样板、工程防线与 QA 发版',
+        icon: <Rocket className="w-4 h-4 text-indigo-600" />,
+        run: () => {
+          onNavigateView('sop');
+          onClose();
+        },
+      },
+      {
         id: 'cmd-pulse',
         section: 'commands',
         title: '工作室脉搏（热力图与跨游戏动态流）',
@@ -125,17 +161,6 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: <Lightbulb className="w-4 h-4 text-amber-500" />,
         run: () => {
           onNavigateView('board');
-          onClose();
-        },
-      },
-      {
-        id: 'cmd-sop',
-        section: 'commands',
-        title: '打开内置 SOP 开发中心',
-        subtitle: '浏览 30+ 篇流程、规范与模板，一键复制给 AI',
-        icon: <BookOpen className="w-4 h-4 text-blue-600" />,
-        run: () => {
-          onNavigateView('sop');
           onClose();
         },
       },

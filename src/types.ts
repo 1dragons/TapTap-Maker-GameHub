@@ -90,16 +90,20 @@ export interface AiProviderConfig {
   reasoningEffort?: AiReasoningEffort;
 }
 
+export type DefaultLandingPageId = 'creation' | 'radar' | 'all';
+
 export interface AppSettings {
   backdrop: GlassBackdropId;
   glassIntensity: GlassIntensityId;
   defaultViewMode: 'grid' | 'table';
+  defaultLandingPage?: DefaultLandingPageId;
   preferredEditor: PreferredEditorId;
   gitCommitLimit: number;
   gitHideSyncByDefault: boolean;
   autoArchiveCopies: boolean;
   autoCheckUpdate?: boolean;
   autoFetchTapTapStatsDaily?: boolean;
+  autoRecordRadarEvery20m?: boolean;
   sopPath?: string;
   ai?: AiProviderConfig;
 }
@@ -346,10 +350,32 @@ export type SopGamePerspective =
   | '2d-action'
   | '2d';
 
+export interface SopInspirationRef {
+  appId: string;
+  title: string;
+  icon?: string;
+  boardLabel?: string;
+  hits?: number;
+  score?: string;
+  tags?: string[];
+  recText?: string;
+}
+
+export interface SopInspirationMeta {
+  source: 'radar' | 'ai' | 'manual';
+  tagline?: string;
+  marketHook?: string;
+  twist?: string;
+  riskNote?: string;
+  referenceGames?: SopInspirationRef[];
+  createdAt?: string;
+}
+
 export interface SopProjectBoard {
   version: string;
+  boardSchemaVersion?: number;
   updatedAt: string;
-  currentStep: number; // 1..6
+  currentStep: number; // 1..7
   dimension: SopGameDimension;
   perspective: SopGamePerspective;
   renderMode2d?: 'hybrid' | 'yoga' | 'nanovg';
@@ -359,6 +385,7 @@ export interface SopProjectBoard {
   coreLoop: string;
   outOfScope: string;
   playtestNotes: string;
+  inspiration?: SopInspirationMeta;
   paradigmId: string;
   fontPrimary: string;
   fontAccent: string;
@@ -381,9 +408,14 @@ export interface SopProjectBoard {
 export interface SopDraftSummary {
   id: string;
   name: string;
+  genre?: string;
+  coreLoop?: string;
   dimension: SopGameDimension;
   perspective: SopGamePerspective;
+  orientation?: 'landscape' | 'portrait';
   currentStep: number;
+  doneChecks: number;
+  totalChecks: number;
   updatedAt: string;
 }
 
@@ -779,7 +811,124 @@ export interface UpdateApplyResult {
   error?: string;
 }
 
+export type RadarBoardKey = 'hot' | 'new' | 'game_jam';
+export type RadarPeriodId = 'h1' | 'day' | 'week';
+
+export interface RadarGameItem {
+  id: string;
+  rank: number;
+  board: RadarBoardKey;
+  title: string;
+  icon?: string;
+  score?: string;
+  hits: number;
+  reviews: number;
+  fans: number;
+  labels: string[];
+  tags: string[];
+  recText?: string;
+  description?: string;
+  isMaker: boolean;
+  isMiniApp: boolean;
+  storeUrl: string;
+}
+
+export interface RadarCalendarItem {
+  id: string;
+  title: string;
+  icon?: string;
+  type: string;
+  eventType: number;
+  startTime: number;
+  dateOnly: boolean;
+  isMaker: boolean;
+  tags: string[];
+  devs: string[];
+  reserve: number;
+  fans: number;
+  reviews: number;
+  score?: string;
+  storeUrl: string;
+}
+
+export interface RadarCalendarData {
+  dateKey: string;
+  total: number;
+  items: RadarCalendarItem[];
+  fetchedAt: string;
+}
+
+export interface RadarHistorySnapshot {
+  ts: number;
+  items: [string, number, number][];
+}
+
+export interface RadarThemeIdea {
+  id: string;
+  createdAt: string;
+  title: string;
+  tagline: string;
+  genreTags: string[];
+  dimension: SopGameDimension;
+  perspective: SopGamePerspective;
+  orientation: 'landscape' | 'portrait';
+  coreLoop: string;
+  marketHook: string;
+  twist: string;
+  outOfScope: string;
+  riskNote: string;
+  inspiredBy: SopInspirationRef[];
+  saved?: boolean;
+  model?: string;
+}
+
+export interface RadarCacheData {
+  fetchedAt: string | null;
+  boards: Record<RadarBoardKey, RadarGameItem[]>;
+  calendar: RadarCalendarData | null;
+  history: Record<RadarBoardKey, RadarHistorySnapshot[]>;
+  savedIdeas: RadarThemeIdea[];
+  warnings?: string[];
+  rateLimitedUntil?: number;
+}
+
+export interface RadarFetchProgress {
+  phase: RadarBoardKey | 'calendar' | 'done';
+  current: number;
+  total: number;
+  label: string;
+}
+
+export interface RadarFetchResult {
+  ok: boolean;
+  data?: RadarCacheData;
+  skipped?: boolean;
+  rateLimited?: boolean;
+  error?: string;
+}
+
+export interface RadarBrainstormRequest {
+  references: SopInspirationRef[];
+  focusTags?: string[];
+  trendSummary?: string;
+  dimensionPref: 'auto' | '2d' | '3d';
+  orientationPref: 'auto' | 'landscape' | 'portrait';
+  scopePref: '2weeks' | '1month';
+  userIdeaHint?: string;
+  reasoningEffort?: AiReasoningEffort;
+}
+
+export interface RadarBrainstormResult {
+  ok: boolean;
+  ideas?: RadarThemeIdea[];
+  model?: string;
+  durationMs?: number;
+  error?: string;
+}
+
 export type QuickFilterId =
+  | 'creation'
+  | 'radar'
   | 'all'
   | 'pulse'
   | 'sop'
@@ -798,6 +947,12 @@ export interface GameHubBridge {
   getCommitDetail: (projectPath: string, hash: string) => Promise<CommitDetailData | null>;
   getProjectTelemetry: (projectPath: string) => Promise<ProjectTelemetry>;
   getStudioPulse: () => Promise<StudioPulseData>;
+  getCachedRadar: () => Promise<RadarCacheData>;
+  fetchRadar: (options?: { force?: boolean }) => Promise<RadarFetchResult>;
+  onRadarProgress: (cb: (p: RadarFetchProgress) => void) => () => void;
+  brainstormRadarIdeas: (req: RadarBrainstormRequest) => Promise<RadarBrainstormResult>;
+  saveRadarIdea: (idea: RadarThemeIdea) => Promise<RadarThemeIdea[]>;
+  deleteRadarIdea: (ideaId: string) => Promise<RadarThemeIdea[]>;
   getCachedTapTapFeedback: (projectPath: string) => Promise<TapTapFeedbackSnapshot | null>;
   fetchTapTapStats: (
     projectPath: string,

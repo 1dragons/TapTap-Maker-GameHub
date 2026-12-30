@@ -19,6 +19,7 @@ interface TitleBarProps {
   scanning: boolean;
   pageTitle: string;
   selectedName?: string;
+  showProjectFilters?: boolean;
   searchQuery: string;
   viewMode: 'grid' | 'table';
   onViewModeChange: (m: 'grid' | 'table') => void;
@@ -35,6 +36,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
   scanning,
   pageTitle,
   selectedName,
+  showProjectFilters = true,
   searchQuery,
   viewMode,
   onViewModeChange,
@@ -65,7 +67,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
               }}
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>返回总览</span>
+              <span>返回</span>
             </button>
             <span style={{ color: 'var(--text-muted)' }}>/</span>
             <h1 className="text-[14px] font-semibold tracking-tight truncate max-w-[380px]">
@@ -79,7 +81,7 @@ export const TitleBar: React.FC<TitleBarProps> = ({
 
       {/* Right: Search + View Switcher + Subtle Utility + Window Controls */}
       <div className="titlebar-nodrag flex items-center gap-2">
-        {!onBack && (
+        {!onBack && showProjectFilters && (
           <>
             <div className="relative w-56">
               <Search

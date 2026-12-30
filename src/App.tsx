@@ -13,8 +13,10 @@ import {
 } from 'lucide-react';
 import { getCountdownInfo } from './aiHelpers';
 import { CommandPalette } from './components/CommandPalette';
+import { CreationHomeView } from './components/CreationHomeView';
 import { EditProjectModal } from './components/EditProjectModal';
 import { GameCard } from './components/GameCard';
+import { GameRadarView } from './components/GameRadarView';
 import { GameTable } from './components/GameTable';
 import { GlobalBoardView } from './components/GlobalBoardView';
 import { OverviewCharts } from './components/OverviewCharts';
@@ -34,6 +36,7 @@ import {
   ProjectExternalLink,
   QuickFilterId,
   QuickNoteItem,
+  SopProjectBoard,
   StageTodoItem,
   TapTapStatsBatchProgress,
   UpdateCheckResult,
@@ -44,12 +47,14 @@ const DEFAULT_SETTINGS: AppSettings = {
   backdrop: 'aurora',
   glassIntensity: 'balanced',
   defaultViewMode: 'grid',
+  defaultLandingPage: 'creation',
   preferredEditor: 'auto',
   gitCommitLimit: 100,
   gitHideSyncByDefault: false,
   autoArchiveCopies: true,
   autoCheckUpdate: true,
   autoFetchTapTapStatsDaily: true,
+  autoRecordRadarEvery20m: false,
   sopPath: '',
   ai: { baseUrl: '', apiKey: '', model: '', reasoningEffort: 'low' },
 };
@@ -67,15 +72,19 @@ export default function App() {
   const [refreshingId, setRefreshingId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sopTargetProjectId, setSopTargetProjectId] = useState<string | null>(null);
+  const [sopTargetDraftId, setSopTargetDraftId] = useState<string | null>(null);
+  const [sopTargetStep, setSopTargetStep] = useState<number | null>(null);
+  const [sopTargetTab, setSopTargetTab] = useState<'home' | 'library' | 'samples' | 'manual' | 'start' | null>(null);
+  const [sopNavNonce, setSopNavNonce] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const [quickFilter, setQuickFilter] = useState<QuickFilterId>('all');
+  const [quickFilter, setQuickFilter] = useState<QuickFilterId>('creation');
   const [stageFilter, setStageFilter] = useState<LifecycleStageId | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [editingProject, setEditingProject] = useState<ProjectCardData | null>(null);
   const [showPalette, setShowPalette] = useState(false);
   const [confirmClearArchived, setConfirmClearArchived] = useState(false);
   const [maximized, setMaximized] = useState(false);
-  const [appVersion, setAppVersion] = useState('1.3.1');
+  const [appVersion, setAppVersion] = useState('1.5.0');
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);
@@ -194,6 +203,7 @@ export default function App() {
       const fullState: HubPersistedState = { ...st, settings: normalizedSettings };
       setHubState(fullState);
       setViewMode(normalizedSettings.defaultViewMode || 'grid');
+      setQuickFilter(normalizedSettings.defaultLandingPage || 'creation');
       setMaximized(isMax);
       if (ver) setAppVersion(ver);
       applyVisualAttributes(fullState.theme, normalizedSettings);
@@ -266,7 +276,9 @@ export default function App() {
         if (showPalette) setShowPalette(false);
         else if (editingProject) setEditingProject(null);
         else if (selectedId) setSelectedId(null);
-        else if (quickFilter === 'settings' || quickFilter === 'pulse' || quickFilter === 'sop') setQuickFilter('all');
+        else if (quickFilter === 'settings' || quickFilter === 'pulse' || quickFilter === 'sop') {
+          setQuickFilter(hubState.settings.defaultLandingPage || 'creation');
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -462,14 +474,60 @@ export default function App() {
     };
   }, [projects]);
 
+  const handleStartDraftFromRadarBoard = async (board: SopProjectBoard) => {
+    const draftId = `radar-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+    const res = await window.gameHub.saveSopDraft(draftId, board);
+    if (res.ok) {
+      setSopTargetProjectId(null);
+      setSopTargetDraftId(draftId);
+      setSopTargetStep(1);
+      setSopTargetTab('home');
+      setSopNavNonce((n) => n + 1);
+      setSelectedId(null);
+      setStageFilter(null);
+      setQuickFilter('sop');
+    }
+  };
+
+  const handleOpenSopWithTarget = (opts: {
+    draftId?: string | null;
+    projectId?: string | null;
+    step?: number | null;
+    tab?: 'home' | 'library' | 'samples' | 'manual' | 'start';
+  }) => {
+    setSopTargetDraftId(opts.draftId ?? null);
+    setSopTargetProjectId(opts.projectId ?? null);
+    setSopTargetStep(opts.step ?? null);
+    setSopTargetTab(opts.tab ?? 'home');
+    setSopNavNonce((n) => n + 1);
+    setSelectedId(null);
+    setStageFilter(null);
+    setQuickFilter('sop');
+  };
+
+  const handleSaveGlobalIdeaNote = async (text: string) => {
+    const next: QuickNoteItem[] = [
+      {
+        id: `gn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        text,
+        tag: 'idea',
+        createdAt: new Date().toISOString(),
+      },
+      ...(hubState.globalNotes || []),
+    ];
+    await handleUpdateGlobalNotes(next);
+  };
+
   const pageTitle = useMemo(() => {
     if (stageFilter) {
       return `阶段 · ${LIFECYCLE_STAGES[STAGE_INDEX_MAP[stageFilter]].label}`;
     }
     const labels: Record<QuickFilterId, string> = {
-      all: '项目总览',
+      creation: '创作起航 · 从 0 做出你的游戏',
+      radar: '游戏风向标 · 找题材与灵感工坊',
+      all: '我的游戏库 · 项目总览',
       pulse: '工作室脉搏 · 全景热力图',
-      sop: '小游戏开发 SOP 中心',
+      sop: '一步步做游戏 · 7 步创作工作台',
       board: '灵感随手记 & 待办总览',
       settings: '系统设置',
       dirty: '未提交改动',
@@ -482,10 +540,14 @@ export default function App() {
   }, [quickFilter, stageFilter]);
 
   const isSpecialTopPage =
+    quickFilter === 'creation' ||
+    quickFilter === 'radar' ||
     quickFilter === 'settings' ||
     quickFilter === 'board' ||
     quickFilter === 'pulse' ||
     quickFilter === 'sop';
+
+  const showProjectTopbarControls = !selectedProject && !isSpecialTopPage;
 
   const sprintFocusProjects = useMemo(
     () =>
@@ -514,6 +576,13 @@ export default function App() {
         onSelectHomeFilter={(f) => {
           setSelectedId(null);
           setStageFilter(null);
+          if (f === 'sop') {
+            setSopTargetProjectId(null);
+            setSopTargetDraftId(null);
+            setSopTargetStep(null);
+            setSopTargetTab('home');
+            setSopNavNonce((n) => n + 1);
+          }
           setQuickFilter(f);
         }}
         onSelectStage={(s) => {
@@ -541,12 +610,13 @@ export default function App() {
           maximized={maximized}
           scanning={scanning}
           pageTitle={pageTitle}
-          selectedName={selectedProject?.name || (isSpecialTopPage ? pageTitle : undefined)}
+          selectedName={selectedProject?.name}
+          showProjectFilters={showProjectTopbarControls}
           searchQuery={searchQuery}
           viewMode={viewMode}
           onViewModeChange={setViewMode}
           onSearchChange={setSearchQuery}
-          onBack={selectedProject ? () => setSelectedId(null) : isSpecialTopPage ? () => setQuickFilter('all') : undefined}
+          onBack={selectedProject ? () => setSelectedId(null) : undefined}
           onOpenPalette={() => setShowPalette(true)}
           onRefreshAll={scanAll}
           onToggleTheme={handleToggleTheme}
@@ -569,6 +639,10 @@ export default function App() {
               }}
               onOpenSopWorkbench={() => {
                 setSopTargetProjectId(selectedProject.id);
+                setSopTargetDraftId(null);
+                setSopTargetStep(null);
+                setSopTargetTab('home');
+                setSopNavNonce((n) => n + 1);
                 setSelectedId(null);
                 setStageFilter(null);
                 setQuickFilter('sop');
@@ -580,6 +654,31 @@ export default function App() {
               onUpdateNotes={(notes) => handleUpdateNotes(selectedProject, notes)}
               onAddBuildLog={(entry) => handleAddBuildLog(selectedProject, entry)}
               onDeleteBuildLog={(id) => handleDeleteBuildLog(selectedProject, id)}
+            />
+          ) : quickFilter === 'creation' ? (
+            <CreationHomeView
+              projects={projects}
+              globalNoteCount={hubState.globalNotes?.length || 0}
+              onNavigateView={(v) => {
+                setSelectedId(null);
+                setStageFilter(null);
+                setQuickFilter(v);
+              }}
+              onOpenSopWithTarget={handleOpenSopWithTarget}
+              onSelectProjectDetail={(id) => setSelectedId(id)}
+              onAddRoot={handleAddRoot}
+            />
+          ) : quickFilter === 'radar' ? (
+            <GameRadarView
+              settings={hubState.settings}
+              onUpdateSettings={handleUpdateSettings}
+              onOpenSettings={() => {
+                setSelectedId(null);
+                setStageFilter(null);
+                setQuickFilter('settings');
+              }}
+              onStartDraftFromBoard={handleStartDraftFromRadarBoard}
+              onSaveGlobalIdeaNote={handleSaveGlobalIdeaNote}
             />
           ) : quickFilter === 'settings' ? (
             <SettingsView
@@ -611,6 +710,15 @@ export default function App() {
               projects={projects}
               theme={hubState.theme}
               initialProjectId={sopTargetProjectId}
+              initialDraftId={sopTargetDraftId}
+              initialStep={sopTargetStep}
+              initialTab={sopTargetTab}
+              navigationNonce={sopNavNonce}
+              onOpenRadar={() => {
+                setSelectedId(null);
+                setStageFilter(null);
+                setQuickFilter('radar');
+              }}
               onSelectProject={(id) => setSelectedId(id)}
               onRefreshProjects={scanAll}
             />
@@ -973,6 +1081,13 @@ export default function App() {
           onNavigateView={(v) => {
             setSelectedId(null);
             setStageFilter(null);
+            if (v === 'sop') {
+              setSopTargetProjectId(null);
+              setSopTargetDraftId(null);
+              setSopTargetStep(null);
+              setSopTargetTab('home');
+              setSopNavNonce((n) => n + 1);
+            }
             setQuickFilter(v);
           }}
           onQuickAddGlobalNote={async (text) => {

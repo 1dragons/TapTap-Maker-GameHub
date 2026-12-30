@@ -14,6 +14,12 @@ import {
   ProjectTelemetry,
   ProjectUserMeta,
   QuickNoteItem,
+  RadarBrainstormRequest,
+  RadarBrainstormResult,
+  RadarCacheData,
+  RadarFetchProgress,
+  RadarFetchResult,
+  RadarThemeIdea,
   SopBoardSaveResult,
   SopConnectResult,
   SopCreateGameOptions,
@@ -48,6 +54,20 @@ const api = {
   getProjectTelemetry: (projectPath: string): Promise<ProjectTelemetry> =>
     ipcRenderer.invoke('hub:getProjectTelemetry', projectPath),
   getStudioPulse: (): Promise<StudioPulseData> => ipcRenderer.invoke('hub:getStudioPulse'),
+  getCachedRadar: (): Promise<RadarCacheData> => ipcRenderer.invoke('hub:getCachedRadar'),
+  fetchRadar: (options?: { force?: boolean }): Promise<RadarFetchResult> =>
+    ipcRenderer.invoke('hub:fetchRadar', options),
+  onRadarProgress: (cb: (p: RadarFetchProgress) => void) => {
+    const listener = (_e: Electron.IpcRendererEvent, p: RadarFetchProgress) => cb(p);
+    ipcRenderer.on('radar:fetch-progress', listener);
+    return () => ipcRenderer.removeListener('radar:fetch-progress', listener);
+  },
+  brainstormRadarIdeas: (req: RadarBrainstormRequest): Promise<RadarBrainstormResult> =>
+    ipcRenderer.invoke('hub:brainstormRadarIdeas', req),
+  saveRadarIdea: (idea: RadarThemeIdea): Promise<RadarThemeIdea[]> =>
+    ipcRenderer.invoke('hub:saveRadarIdea', idea),
+  deleteRadarIdea: (ideaId: string): Promise<RadarThemeIdea[]> =>
+    ipcRenderer.invoke('hub:deleteRadarIdea', ideaId),
   getCachedTapTapFeedback: (projectPath: string): Promise<TapTapFeedbackSnapshot | null> =>
     ipcRenderer.invoke('hub:getCachedTapTapFeedback', projectPath),
   fetchTapTapStats: (

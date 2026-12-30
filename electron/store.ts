@@ -25,12 +25,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
   backdrop: 'aurora',
   glassIntensity: 'balanced',
   defaultViewMode: 'grid',
+  defaultLandingPage: 'creation',
   preferredEditor: 'auto',
   gitCommitLimit: 100,
   gitHideSyncByDefault: false,
   autoArchiveCopies: true,
   autoCheckUpdate: true,
   autoFetchTapTapStatsDaily: true,
+  autoRecordRadarEvery20m: false,
   sopPath: '',
   ai: { ...DEFAULT_AI_CONFIG },
 };
@@ -53,6 +55,30 @@ function resolveDataDir(): string {
   const fallback = path.join(app.getPath('userData'), 'data');
   fs.mkdirSync(fallback, { recursive: true });
   return fallback;
+}
+
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function sanitizeRecord<T>(raw: unknown): Record<string, T> {
+  const out: Record<string, T> = Object.create(null);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  for (const [k, v] of Object.entries(raw as Record<string, T>)) {
+    if (DANGEROUS_KEYS.has(k)) continue;
+    out[k] = v;
+  }
+  return { ...out };
+}
+
+function sanitizeAiBaseUrl(raw: unknown): string {
+  const s = typeof raw === 'string' ? raw.trim() : '';
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:' || u.protocol === 'http:') return s;
+  } catch {
+    // reject non-URL values
+  }
+  return '';
 }
 
 export function normalizeProjectId(projectPath: string): string {
@@ -150,21 +176,32 @@ export class HubStore {
 
   replaceStateFromBackup(rawJson: string): HubPersistedState {
     const parsed = JSON.parse(rawJson.replace(/^\uFEFF/, '')) as Partial<HubPersistedState>;
+    const cleanRoots = Array.isArray(parsed.roots)
+      ? parsed.roots.filter((r): r is string => typeof r === 'string' && r.trim().length > 0 && !/[\0\r\n]/.test(r))
+      : [];
+    const rawSettings =
+      parsed.settings && typeof parsed.settings === 'object' && !Array.isArray(parsed.settings)
+        ? sanitizeRecord<any>(parsed.settings)
+        : {};
+    const rawAi =
+      rawSettings.ai && typeof rawSettings.ai === 'object' && !Array.isArray(rawSettings.ai)
+        ? sanitizeRecord<any>(rawSettings.ai)
+        : {};
+
     this.state = {
-      roots: Array.isArray(parsed.roots) && parsed.roots.length > 0 ? parsed.roots : this.state.roots,
+      roots: cleanRoots.length > 0 ? cleanRoots : this.state.roots,
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
       settings: {
         ...DEFAULT_SETTINGS,
-        ...(parsed.settings && typeof parsed.settings === 'object' ? parsed.settings : {}),
+        ...rawSettings,
         ai: {
           ...DEFAULT_AI_CONFIG,
-          ...(parsed.settings?.ai && typeof parsed.settings.ai === 'object'
-            ? parsed.settings.ai
-            : {}),
+          ...rawAi,
+          baseUrl: sanitizeAiBaseUrl(rawAi.baseUrl),
         },
       },
       globalNotes: Array.isArray(parsed.globalNotes) ? parsed.globalNotes : [],
-      projects: parsed.projects && typeof parsed.projects === 'object' ? parsed.projects : {},
+      projects: sanitizeRecord<ProjectUserMeta>(parsed.projects),
     };
     this.save();
     return this.state;

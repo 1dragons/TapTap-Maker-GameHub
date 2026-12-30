@@ -1,9 +1,12 @@
 import {
-  AiConnectionTestResult,
+  listAiModels,
+  runJsonChatCompletion,
+  testAiConnection,
+} from './aiClient';
+import {
   AiFeedbackIssueItem,
   AiFeedbackSummarizeResult,
   AiFeedbackSummary,
-  AiModelsListResult,
   AiProviderConfig,
   AiReasoningEffort,
   FeedbackCategoryId,
@@ -15,6 +18,8 @@ import {
   TapTapRatingSummary,
   TapTapReviewItem,
 } from './types';
+
+export { listAiModels, testAiConnection };
 
 const TAPTAP_X_UA = encodeURIComponent(
   'V=1&PN=WebApp&LANG=zh_CN&VN_CODE=102&LOC=CN&PLT=PC&DS=Android&UID=00000000-0000-4000-8000-000000000000&DT=PC&OS=Windows&OSV=10'
@@ -689,31 +694,6 @@ export async function fetchTapTapFeedback(
   return { ok: true, data: snapshot };
 }
 
-function normalizeBaseUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, '');
-  if (!trimmed) return '';
-  if (trimmed.endsWith('/chat/completions')) {
-    return trimmed.slice(0, -'/chat/completions'.length);
-  }
-  return trimmed;
-}
-
-function isLocalEndpoint(baseUrl: string): boolean {
-  return /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(baseUrl);
-}
-
-function extractJsonObject(rawContent: string): any {
-  const withoutThink = rawContent.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-  const fenced = withoutThink.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1].trim() : withoutThink;
-  const start = candidate.indexOf('{');
-  const end = candidate.lastIndexOf('}');
-  if (start === -1 || end === -1 || end <= start) {
-    throw new Error('模型未返回有效的 JSON 结构');
-  }
-  return JSON.parse(candidate.slice(start, end + 1));
-}
-
 function sanitizeCategory(raw: unknown): FeedbackCategoryId {
   const s = String(raw || '').toLowerCase();
   if (s === 'ad' || s === 'crash' || s === 'save' || s === 'balance' || s === 'ui' || s === 'praise') {
@@ -728,201 +708,6 @@ function sanitizePriority(raw: unknown): 'P0' | 'P1' | 'P2' {
   return 'P1';
 }
 
-export async function listAiModels(config: AiProviderConfig): Promise<AiModelsListResult> {
-  const baseUrl = normalizeBaseUrl(config.baseUrl || '');
-  const apiKey = (config.apiKey || '').trim();
-
-  if (!baseUrl) return { ok: false, error: '请先填写 API Base URL' };
-  if (!apiKey && !isLocalEndpoint(baseUrl)) {
-    return { ok: false, error: '请先填写 API Key 再拉取可用模型（仅本地 Ollama 可留空）' };
-  }
-
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-  };
-  if (apiKey) {
-    headers.Authorization = `Bearer ${apiKey}`;
-  }
-
-  const tryFetch = async (url: string) => {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 12000);
-    try {
-      return await fetch(url, { method: 'GET', signal: controller.signal, headers });
-    } finally {
-      clearTimeout(timer);
-    }
-  };
-
-  try {
-    let res = await tryFetch(`${baseUrl}/models`);
-    if (res.status === 404 && !/\/v\d+$/i.test(baseUrl)) {
-      res = await tryFetch(`${baseUrl}/v1/models`);
-    }
-    if (!res.ok) {
-      const errText = (await res.text()).slice(0, 180);
-      return { ok: false, error: `HTTP ${res.status}: ${errText || res.statusText}` };
-    }
-    const json = await res.json();
-    const list = Array.isArray(json?.data)
-      ? json.data
-      : Array.isArray(json?.models)
-      ? json.models
-      : [];
-    const models = list
-      .map((item: any) => String(item?.id || item?.name || '').trim())
-      .filter(Boolean);
-    const unique = Array.from(new Set<string>(models));
-    if (unique.length === 0) {
-      return { ok: false, error: '接口返回成功，但未发现可用模型列表，可手动输入模型名称' };
-    }
-    return { ok: true, models: unique };
-  } catch (err: any) {
-    if (err?.name === 'AbortError') {
-      return { ok: false, error: '获取模型列表超时（12秒）' };
-    }
-    return { ok: false, error: err?.message || '获取模型列表失败' };
-  }
-}
-
-function buildThinkingPayload(
-  baseUrl: string,
-  model: string,
-  effort: AiReasoningEffort
-): Record<string, any> {
-  const urlLower = baseUrl.toLowerCase();
-  const modelLower = model.toLowerCase();
-
-  // DeepSeek official OpenAI-compatible endpoint (deepseek-flash / deepseek-v4-pro / deepseek-reasoner)
-  if (urlLower.includes('deepseek.com') || modelLower.includes('deepseek')) {
-    if (effort === 'none') {
-      return {
-        thinking: { type: 'disabled' },
-      };
-    }
-    return {
-      thinking: { type: 'enabled' },
-      reasoning_effort: effort,
-    };
-  }
-
-  // Alibaba Qwen / DashScope
-  if (urlLower.includes('dashscope') || modelLower.includes('qwen')) {
-    if (effort === 'none') {
-      return { enable_thinking: false };
-    }
-    return {
-      enable_thinking: true,
-      reasoning_effort: effort === 'max' ? 'high' : effort,
-    };
-  }
-
-  // Zhipu GLM
-  if (urlLower.includes('bigmodel.cn') || modelLower.includes('glm')) {
-    return {
-      thinking: { type: effort === 'none' ? 'disabled' : 'enabled' },
-    };
-  }
-
-  // Generic OpenAI-compatible reasoning parameter
-  if (effort === 'none') {
-    return { reasoning_effort: 'none' };
-  }
-  return { reasoning_effort: effort === 'max' ? 'high' : effort };
-}
-
-async function postChatCompletionWithFallback(
-  baseUrl: string,
-  headers: Record<string, string>,
-  baseBody: Record<string, any>,
-  extraThinkingBody: Record<string, any>,
-  signal: AbortSignal
-): Promise<Response> {
-  const send = async (bodyObj: Record<string, any>) => {
-    const bodyStr = JSON.stringify(bodyObj);
-    let res = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      signal,
-      headers,
-      body: bodyStr,
-    });
-    if (res.status === 404 && !/\/v\d+$/i.test(baseUrl)) {
-      res = await fetch(`${baseUrl}/v1/chat/completions`, {
-        method: 'POST',
-        signal,
-        headers,
-        body: bodyStr,
-      });
-    }
-    return res;
-  };
-
-  const hasExtra = Object.keys(extraThinkingBody).length > 0;
-  if (!hasExtra) {
-    return send(baseBody);
-  }
-
-  const firstRes = await send({ ...baseBody, ...extraThinkingBody });
-  // If a third-party OpenAI proxy rejects unknown thinking/reasoning fields with 400/422, cleanly fall back
-  if (firstRes.status === 400 || firstRes.status === 422) {
-    return send(baseBody);
-  }
-  return firstRes;
-}
-
-export async function testAiConnection(config: AiProviderConfig): Promise<AiConnectionTestResult> {
-  const baseUrl = normalizeBaseUrl(config.baseUrl || '');
-  const apiKey = (config.apiKey || '').trim();
-  const model = (config.model || '').trim();
-
-  if (!baseUrl) return { ok: false, error: '请先填写 API Base URL' };
-  if (!model) return { ok: false, error: '请先填写模型名称（Model）' };
-  if (!apiKey && !isLocalEndpoint(baseUrl)) {
-    return { ok: false, error: '请填写 API Key（仅本地 Ollama 可留空）' };
-  }
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-  try {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    };
-    if (apiKey) {
-      headers.Authorization = `Bearer ${apiKey}`;
-    }
-
-    // Disable thinking during connection ping so test finishes in <1s
-    const extraThinking = buildThinkingPayload(baseUrl, model, 'none');
-    const res = await postChatCompletionWithFallback(
-      baseUrl,
-      headers,
-      {
-        model,
-        messages: [{ role: 'user', content: 'Reply OK' }],
-        max_tokens: 16,
-        temperature: 0,
-      },
-      extraThinking,
-      controller.signal
-    );
-
-    if (!res.ok) {
-      const errText = (await res.text()).slice(0, 200);
-      return { ok: false, error: `HTTP ${res.status}: ${errText || res.statusText}` };
-    }
-    const json = await res.json();
-    const returnedModel = typeof json?.model === 'string' ? json.model : model;
-    return { ok: true, model: returnedModel };
-  } catch (err: any) {
-    if (err?.name === 'AbortError') {
-      return { ok: false, error: '连接超时（15秒），请检查接口地址或网络状态' };
-    }
-    return { ok: false, error: err?.message || '连接失败' };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export async function summarizeFeedbackWithAi(
   snapshot: TapTapFeedbackSnapshot,
   projectName: string,
@@ -931,17 +716,7 @@ export async function summarizeFeedbackWithAi(
   scope: 'all' | 'new' = 'all',
   effortOverride?: AiReasoningEffort
 ): Promise<AiFeedbackSummarizeResult> {
-  const baseUrl = normalizeBaseUrl(config?.baseUrl || '');
-  const apiKey = (config?.apiKey || '').trim();
-  const model = (config?.model || '').trim();
   const effort: AiReasoningEffort = effortOverride || config?.reasoningEffort || 'low';
-
-  if (!baseUrl || !model || (!apiKey && !isLocalEndpoint(baseUrl))) {
-    return {
-      ok: false,
-      error: '尚未配置 AI 接口，请前往「系统设置 → AI 玩家反馈总结」填写 API Key 或本地 Ollama 地址。',
-    };
-  }
 
   const newRevSet = new Set(snapshot.lastSyncNewReviewIds || []);
   const newForumSet = new Set(snapshot.lastSyncNewForumIds || []);
@@ -1044,94 +819,58 @@ export async function summarizeFeedbackWithAi(
     .filter((line) => line !== undefined)
     .join('\n');
 
-  const timeoutMs = effort === 'high' || effort === 'max' ? 120000 : 60000;
-  const startedAt = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    };
-    if (apiKey) {
-      headers.Authorization = `Bearer ${apiKey}`;
-    }
+  const aiRes = await runJsonChatCompletion({
+    config,
+    systemPrompt,
+    userPrompt,
+    effortOverride: effort,
+    temperature: 0.2,
+    missingConfigHint:
+      '尚未配置 AI 接口，请前往「系统设置 → 内置 AI 创作与诊断引擎」填写 API Key 或本地 Ollama 地址。',
+  });
 
-    const extraThinking = buildThinkingPayload(baseUrl, model, effort);
-    const res = await postChatCompletionWithFallback(
-      baseUrl,
-      headers,
-      {
-        model,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-        temperature: 0.2,
-      },
-      extraThinking,
-      controller.signal
-    );
-
-    if (!res.ok) {
-      const errText = (await res.text()).slice(0, 240);
-      return { ok: false, error: `AI 接口返回 HTTP ${res.status}：${errText || res.statusText}` };
-    }
-
-    const json = await res.json();
-    const content = json?.choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || !content.trim()) {
-      return { ok: false, error: 'AI 接口返回内容为空，请检查模型名称是否正确' };
-    }
-
-    const parsed = extractJsonObject(content);
-    const rawIssues = Array.isArray(parsed?.issues) ? parsed.issues : [];
-    const issues: AiFeedbackIssueItem[] = rawIssues
-      .filter((x: any) => x && typeof x.title === 'string' && x.title.trim())
-      .slice(0, 8)
-      .map((x: any, idx: number) => ({
-        id: `ai-issue-${Date.now()}-${idx}`,
-        priority: sanitizePriority(x.priority),
-        category: sanitizeCategory(x.category),
-        title: String(x.title).trim(),
-        detail: String(x.detail || '').trim(),
-        evidenceCount: Math.max(1, Number(x.evidenceCount || 1) || 1),
-        devices: Array.isArray(x.devices)
-          ? x.devices.map((d: any) => String(d || '').trim()).filter(Boolean).slice(0, 4)
-          : [],
-        suggestedAction: String(x.suggestedAction || '').trim(),
-      }))
-      .sort((a: AiFeedbackIssueItem, b: AiFeedbackIssueItem) => {
-        const order = { P0: 0, P1: 1, P2: 2 };
-        return order[a.priority] - order[b.priority];
-      });
-
-    const highlights = Array.isArray(parsed?.highlights)
-      ? parsed.highlights.map((h: any) => String(h || '').trim()).filter(Boolean).slice(0, 5)
-      : [];
-
-    const summary: AiFeedbackSummary = {
-      generatedAt: new Date().toISOString(),
-      model: typeof json?.model === 'string' ? json.model : model,
-      scope,
-      reasoningEffort: effort,
-      durationMs: Date.now() - startedAt,
-      analyzedReviews: selectedReviews.length,
-      analyzedForumPosts: selectedForumPosts.length,
-      overview: String(parsed?.overview || '已完成玩家评价与论坛问题提炼。').trim(),
-      issues,
-      highlights,
-    };
-
-    return { ok: true, summary };
-  } catch (err: any) {
-    if (err?.name === 'AbortError') {
-      return {
-        ok: false,
-        error: `AI 总结超时（${Math.round(timeoutMs / 1000)}秒），建议把思考强度调为「极速」或「轻度」后重试`,
-      };
-    }
-    return { ok: false, error: err?.message || 'AI 总结失败' };
-  } finally {
-    clearTimeout(timer);
+  if (!aiRes.ok || !aiRes.parsed) {
+    return { ok: false, error: aiRes.error || 'AI 总结失败' };
   }
+
+  const parsed = aiRes.parsed;
+  const rawIssues = Array.isArray(parsed?.issues) ? parsed.issues : [];
+  const issues: AiFeedbackIssueItem[] = rawIssues
+    .filter((x: any) => x && typeof x.title === 'string' && x.title.trim())
+    .slice(0, 8)
+    .map((x: any, idx: number) => ({
+      id: `ai-issue-${Date.now()}-${idx}`,
+      priority: sanitizePriority(x.priority),
+      category: sanitizeCategory(x.category),
+      title: String(x.title).trim(),
+      detail: String(x.detail || '').trim(),
+      evidenceCount: Math.max(1, Number(x.evidenceCount || 1) || 1),
+      devices: Array.isArray(x.devices)
+        ? x.devices.map((d: any) => String(d || '').trim()).filter(Boolean).slice(0, 4)
+        : [],
+      suggestedAction: String(x.suggestedAction || '').trim(),
+    }))
+    .sort((a: AiFeedbackIssueItem, b: AiFeedbackIssueItem) => {
+      const order = { P0: 0, P1: 1, P2: 2 };
+      return order[a.priority] - order[b.priority];
+    });
+
+  const highlights = Array.isArray(parsed?.highlights)
+    ? parsed.highlights.map((h: any) => String(h || '').trim()).filter(Boolean).slice(0, 5)
+    : [];
+
+  const summary: AiFeedbackSummary = {
+    generatedAt: new Date().toISOString(),
+    model: aiRes.model || config?.model || '',
+    scope,
+    reasoningEffort: aiRes.effort || effort,
+    durationMs: aiRes.durationMs,
+    analyzedReviews: selectedReviews.length,
+    analyzedForumPosts: selectedForumPosts.length,
+    overview: String(parsed?.overview || '已完成玩家评价与论坛问题提炼。').trim(),
+    issues,
+    highlights,
+  };
+
+  return { ok: true, summary };
 }
