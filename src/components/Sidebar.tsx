@@ -504,7 +504,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         >
           <span className="inline-flex items-center gap-1 truncate">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-            <span className="truncate">本地只读 · v{appVersion || '1.5.0'}</span>
+            <span className="truncate">本地只读 · v{appVersion || '1.5.1'}</span>
           </span>
           <button
             type="button"

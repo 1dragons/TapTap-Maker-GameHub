@@ -84,7 +84,7 @@ export default function App() {
   const [showPalette, setShowPalette] = useState(false);
   const [confirmClearArchived, setConfirmClearArchived] = useState(false);
   const [maximized, setMaximized] = useState(false);
-  const [appVersion, setAppVersion] = useState('1.5.0');
+  const [appVersion, setAppVersion] = useState('1.5.1');
   const [updateInfo, setUpdateInfo] = useState<UpdateCheckResult | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [showUpdateModal, setShowUpdateModal] = useState(false);

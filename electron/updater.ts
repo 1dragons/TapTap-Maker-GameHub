@@ -1,4 +1,4 @@
-import { app, net } from 'electron';
+import { app, net, shell } from 'electron';
 import { execFile, spawn } from 'child_process';
 import crypto from 'crypto';
 import fs from 'fs';
@@ -486,20 +486,23 @@ export async function applyAppUpdate(
     }
 
     if (useInstallerFlow) {
-      // Installer mode: launch NSIS setup cleanly; user data in %APPDATA% is 100% preserved
+      // Installer mode: launch NSIS setup via OS shell (supports UAC elevation & survives app exit)
       onProgress({
         stage: 'applying',
         percent: 98,
         message: '校验通过！正在启动新版安装程序（你的配置与数据将 100% 保留）…',
       });
-      spawn(targetFile, [], {
-        detached: true,
-        stdio: 'ignore',
-      }).unref();
+      const openErr = await shell.openPath(targetFile);
+      if (openErr) {
+        throw new Error(`启动新版安装程序失败：${openErr}`);
+      }
 
       setTimeout(() => {
         app.quit();
-      }, 650);
+      }, 700);
+      setTimeout(() => {
+        app.exit(0);
+      }, 2200);
 
       return { ok: true, backupPath };
     }
@@ -528,22 +531,59 @@ export async function applyAppUpdate(
     }
 
     const currentAppDir = path.dirname(process.execPath);
+    const targetExePath = path.join(currentAppDir, 'GameHub.exe');
     const pid = process.pid;
     const psScriptPath = path.join(updateWorkDir, 'apply-portable-update.ps1');
+    const vbsPath = path.join(updateWorkDir, 'launch-portable-update.vbs');
+    const logPath = path.join(updateWorkDir, 'last-update.log');
     const esc = (s: string) => s.replace(/'/g, "''");
+    const escVbs = (s: string) => s.replace(/"/g, '""');
 
     const scriptContent = [
-      `$ErrorActionPreference = 'SilentlyContinue'`,
-      `try { Wait-Process -Id ${pid} -Timeout 20 } catch {}`,
-      `Start-Sleep -Milliseconds 700`,
-      `robocopy '${esc(newAppRoot)}' '${esc(currentAppDir)}' /E /R:4 /W:1 /XD data | Out-Null`,
-      `Start-Process -FilePath '${esc(path.join(currentAppDir, 'GameHub.exe'))}' -WorkingDirectory '${esc(currentAppDir)}'`,
+      `$ErrorActionPreference = 'Continue'`,
+      `$log = '${esc(logPath)}'`,
+      `function Log($m) { Add-Content -LiteralPath $log -Value ("[" + (Get-Date -Format 'HH:mm:ss') + "] " + $m) -Encoding UTF8 -ErrorAction SilentlyContinue }`,
+      `Set-Content -LiteralPath $log -Value ("=== GameHub Portable Update " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + " ===") -Encoding UTF8 -ErrorAction SilentlyContinue`,
+      `$targetExe = '${esc(targetExePath)}'`,
+      `Log ("Waiting for main PID ${pid} and sibling Electron processes under " + $targetExe)`,
+      `try { Wait-Process -Id ${pid} -Timeout 12 -ErrorAction SilentlyContinue } catch {}`,
+      `for ($i = 0; $i -lt 25; $i++) {`,
+      `  $procs = @(Get-Process -Name 'GameHub' -ErrorAction SilentlyContinue | Where-Object {`,
+      `    try { $_.Path -and ($_.Path.ToLowerInvariant() -eq $targetExe.ToLowerInvariant()) } catch { $false }`,
+      `  })`,
+      `  if ($procs.Count -eq 0) { break }`,
+      `  if ($i -ge 8) {`,
+      `    Log ("Force-stopping " + $procs.Count + " lingering GameHub process(es)")`,
+      `    $procs | Stop-Process -Force -ErrorAction SilentlyContinue`,
+      `  }`,
+      `  Start-Sleep -Milliseconds 400`,
+      `}`,
+      `Start-Sleep -Milliseconds 600`,
+      `Log "Running robocopy from '${esc(newAppRoot)}' to '${esc(currentAppDir)}'"`,
+      `robocopy '${esc(newAppRoot)}' '${esc(currentAppDir)}' /E /IS /IT /R:10 /W:1 /XD data /NFL /NDL /NJH /NJS | Out-Null`,
+      `$rc = $LASTEXITCODE`,
+      `Log ("robocopy exit code: " + $rc)`,
+      `Start-Sleep -Milliseconds 400`,
+      `Log ("Launching updated app: " + $targetExe)`,
+      `Start-Process -FilePath $targetExe -WorkingDirectory '${esc(currentAppDir)}'`,
       `Start-Sleep -Seconds 2`,
       `Remove-Item -LiteralPath '${esc(extractDir)}' -Recurse -Force -ErrorAction SilentlyContinue`,
       `Remove-Item -LiteralPath '${esc(targetFile)}' -Force -ErrorAction SilentlyContinue`,
+      `Remove-Item -LiteralPath '${esc(vbsPath)}' -Force -ErrorAction SilentlyContinue`,
+      `Log "Cleanup complete."`,
     ].join('\r\n');
 
     fs.writeFileSync(psScriptPath, '\uFEFF' + scriptContent, 'utf-8');
+
+    // Launch via Windows GUI subsystem wscript.exe (UTF-16 LE BOM supports any Unicode/Chinese path)
+    // Direct detached spawn of console powershell.exe gets terminated when parent Electron process exits on Windows!
+    const vbsContent = [
+      `Dim sh, cmd`,
+      `Set sh = CreateObject("WScript.Shell")`,
+      `cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & "${escVbs(psScriptPath)}" & """"`,
+      `sh.Run cmd, 0, False`,
+    ].join('\r\n');
+    fs.writeFileSync(vbsPath, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(vbsContent, 'utf16le')]));
 
     onProgress({
       stage: 'applying',
@@ -551,19 +591,17 @@ export async function applyAppUpdate(
       message: '准备就绪！正在原地无损替换程序文件并自动重启新版 GameHub…',
     });
 
-    spawn(
-      'powershell.exe',
-      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', psScriptPath],
-      {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-      }
-    ).unref();
+    spawn('wscript.exe', ['//nologo', vbsPath], {
+      detached: true,
+      stdio: 'ignore',
+    }).unref();
 
     setTimeout(() => {
       app.quit();
-    }, 650);
+    }, 900);
+    setTimeout(() => {
+      app.exit(0);
+    }, 2600);
 
     return { ok: true, backupPath };
   } catch (err: any) {
